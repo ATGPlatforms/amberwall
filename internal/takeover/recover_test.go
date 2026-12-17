@@ -1969,11 +1969,14 @@ func TestPutBackSaysWhenTheNameCannotBeRead(t *testing.T) {
 
 func TestPutBackLogsEachChangeInTheRoutersAnswer(t *testing.T) {
 	// The log has one line per change in what the router answers, and none for
-	// a probe that repeats the answer before it.
+	// a probe that repeats the answer before it. Probes 2 and 3 repeat "another
+	// identity", and the second line's attempt=4 is what proves that a repeat
+	// writes no line (T2-3). The count, not a timer, decides when the router
+	// comes back, so a slow probe cannot change the answer sequence (CR-2).
 	ctx := context.Background()
 	j, srv, _ := failedTakeover(t)
-	shrinkRestore(t, 3*time.Second)
-	putBackAfter(srv, 300*time.Millisecond)
+	shrinkRestore(t, 10*time.Second)
+	putBackAfterReads(srv, 3)
 	logs := captureLog(t)
 	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
 		t.Fatal(err)
@@ -1990,14 +1993,14 @@ func TestPutBackLogsEachChangeInTheRoutersAnswer(t *testing.T) {
 	}
 	jobField := "job=" + strconv.FormatInt(lastJob(t, j).ID, 10)
 	for _, want := range []string{
-		`outcome="another identity"`, "name=amberwall-router", "level=INFO", "after=", jobField,
+		`outcome="another identity"`, "name=amberwall-router", "level=INFO", "attempt=1", "after=", jobField,
 	} {
 		if !strings.Contains(lines[0], want) {
 			t.Errorf("the first line is %q, want %q in it", lines[0], want)
 		}
 	}
 	for _, want := range []string{
-		"outcome=confirmed", "name=home-router", "level=INFO", "after=", jobField,
+		"outcome=confirmed", "name=home-router", "level=INFO", "attempt=4", "after=", jobField,
 	} {
 		if !strings.Contains(lines[1], want) {
 			t.Errorf("the second line is %q, want %q in it", lines[1], want)
