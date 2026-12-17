@@ -321,7 +321,7 @@ func (j *Job) run(ctx context.Context, user string, job store.TakeoverJob, resum
 		j.removeScriptBestEffort(ctx, &job)
 		return
 	}
-	j.expectWifi = reconcile.ProbeSpecFor(doc, set, nil).ExpectWifi
+	j.wifiOn = reconcile.ProbeSpecFor(doc, set, nil).WifiInterfaces
 	j.resolve = j.dnsCheckFor(&job)
 
 	// When the reset went out, kept for step 6's "has the router sent us a log
@@ -393,7 +393,9 @@ func (j *Job) run(ctx context.Context, user string, job store.TakeoverJob, resum
 	_ = j.step(ctx, &job, StepVerify, "running", "")
 	res := j.verify(ctx, c, &job, resetAt)
 	if !res.OK {
-		j.failAfterReset(ctx, &job, StepVerify, errors.New(res.Failed))
+		// ProbeFailure carries the check's detail, which names the rows that
+		// are off or missing; before this only the title reached the job (S9-1).
+		j.failAfterReset(ctx, &job, StepVerify, errors.New(reconcile.ProbeFailure(res)))
 		return
 	}
 	resumeCollectors() // telemetry can flow again the moment the router is known healthy

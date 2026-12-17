@@ -59,10 +59,10 @@ type ProbeResult struct {
 	Warnings []string     `json:"warnings,omitempty"`
 }
 
-// probeFailure names the check that failed p and, in brackets, what it found,
+// ProbeFailure names the check that failed p and, in brackets, what it found,
 // when it found anything to say: "internet route (the router has no route to
-// the internet)".
-func probeFailure(p ProbeResult) string {
+// the internet)". The take-over's step 6 writes its failure with it too.
+func ProbeFailure(p ProbeResult) string {
 	for _, c := range p.Checks {
 		if c.Name == p.Failed && c.Detail != "" {
 			return c.Name + " (" + c.Detail + ")"

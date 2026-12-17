@@ -61,7 +61,7 @@ func verifyRouterWithWAN(t *testing.T, c routeros.Client, edit func(*intent.WAN)
 			t.Fatal(err)
 		}
 	}
-	j.expectWifi = true
+	j.wifiOn, _ = wifiOf(t, j, job)
 	j.resolve = func(context.Context, string, string) error { return nil }
 	cn := &conn{client: c, ssh: dialJobSSH(t, srv), host: srv.Addr,
 		restFP: testRESTFingerprint, sshFP: srv.HostKeyFingerprint}
@@ -314,7 +314,7 @@ func verifyAfterTheRun(t *testing.T, before func(*testing.T, *store.TakeoverJob)
 	}
 	job := mustActive(t, j)
 	before(t, &job)
-	j.expectWifi = true
+	j.wifiOn, _ = wifiOf(t, j, job)
 	j.resolve = func(context.Context, string, string) error { return nil }
 	cn := &conn{client: takenOverFake(), ssh: dialJobSSH(t, srv), host: srv.Addr,
 		restFP: testRESTFingerprint, sshFP: srv.HostKeyFingerprint}
@@ -693,8 +693,9 @@ func TestVerifyWarnsWhenWifiIsNotRunningButIsEnabled(t *testing.T) {
 }
 
 func TestVerifyFailsWhenAWifiInterfaceIsDisabled(t *testing.T) {
-	// disabled=true is the renderer's own doing or a script that stopped
-	// half-way; either way the network the user just named is not on the air.
+	// A row the settings leave on the air that reads disabled is a script that
+	// stopped half-way or a router that switched it off; either way the network
+	// the user just named is not on the air.
 	f := takenOverFake()
 	f.Tables["interface/wifi"] = wifiRows(map[string]string{"running": "false", "disabled": "true"})
 	res := verifyRouter(t, f)
@@ -706,13 +707,165 @@ func TestVerifyFailsWhenAWifiInterfaceIsDisabled(t *testing.T) {
 func TestVerifySkipsWifiOnARadiolessProfile(t *testing.T) {
 	f := takenOverFake()
 	delete(f.Tables, "interface/wifi")
-	res := verifyRouter(t, f, func(j *Job, _ *conn) { j.expectWifi = false })
+	res := verifyRouter(t, f, func(j *Job, _ *conn) { j.wifiOn = nil })
 	if !res.OK {
 		t.Fatalf("verify = %+v", res)
 	}
 	for _, c := range res.Checks {
 		if strings.Contains(c.Name, "Wi-Fi") {
 			t.Errorf("a wired router has no Wi-Fi check at all: %+v", res.Checks)
+		}
+	}
+}
+
+// hasRow reports whether rows holds a row with the given name and disabled
+// flag.
+func hasRow(rows []routeros.Object, name, disabled string) bool {
+	for _, row := range rows {
+		if row["name"] == name && row["disabled"] == disabled {
+			return true
+		}
+	}
+	return false
+}
+
+// S9-1, bench 2: a take-over with the guest Wi-Fi unticked must pass step 6.
+// The renderer switches the guest rows off on purpose; a row the render never
+// made is ignored.
+func TestVerifyPassesWithTheGuestWifiSwitchedOff(t *testing.T) {
+	onAir, rows := renderedWifi(t, guestWifiOff)
+	if !hasRow(rows, "wifi1-guest", "true") {
+		t.Fatalf("the premise fails: no guest row is switched off: %v", rows)
+	}
+	rows = append(rows, routeros.Object{"name": "wifi9", "disabled": "true"})
+	f := takenOverFake()
+	f.Tables["interface/wifi"] = rows
+	res := verifyRouter(t, f, func(j *Job, _ *conn) { j.wifiOn = onAir })
+	if !res.OK || !checkPassed(res, "Wi-Fi is switched on") {
+		t.Fatalf("verify = %+v", res)
+	}
+}
+
+func TestVerifyPassesWithARadioSwitchedOff(t *testing.T) {
+	onAir, rows := renderedWifi(t, radio5gOff)
+	if !hasRow(rows, "wifi1", "true") {
+		t.Fatalf("the premise fails: the 5 GHz radio is not switched off: %v", rows)
+	}
+	f := takenOverFake()
+	f.Tables["interface/wifi"] = rows
+	res := verifyRouter(t, f, func(j *Job, _ *conn) { j.wifiOn = onAir })
+	if !res.OK || !checkPassed(res, "Wi-Fi is switched on") {
+		t.Fatalf("verify = %+v", res)
+	}
+}
+
+func TestVerifyPassesWithABandNoNetworkUses(t *testing.T) {
+	onAir, rows := renderedWifi(t, band5gUnused)
+	if !hasRow(rows, "wifi1", "true") {
+		t.Fatalf("the premise fails: the idle 5 GHz radio is not switched off: %v", rows)
+	}
+	f := takenOverFake()
+	f.Tables["interface/wifi"] = rows
+	res := verifyRouter(t, f, func(j *Job, _ *conn) { j.wifiOn = onAir })
+	if !res.OK || !checkPassed(res, "Wi-Fi is switched on") {
+		t.Fatalf("verify = %+v", res)
+	}
+}
+
+func TestVerifySkipsWifiWhenEveryNetworkIsOff(t *testing.T) {
+	onAir, rows := renderedWifi(t, everyNetworkOff)
+	if len(onAir) != 0 {
+		t.Fatalf("the premise fails: %d rows are on the air, want none: %v", len(onAir), onAir)
+	}
+	f := takenOverFake()
+	f.Tables["interface/wifi"] = rows
+	res := verifyRouter(t, f, func(j *Job, _ *conn) { j.wifiOn = onAir })
+	if !res.OK {
+		t.Fatalf("verify = %+v", res)
+	}
+	for _, c := range res.Checks {
+		if strings.Contains(c.Name, "Wi-Fi") {
+			t.Errorf("a profile with every network off has no Wi-Fi check at all: %+v", res.Checks)
+		}
+	}
+	if warned(res, "Wi-Fi") {
+		t.Errorf("warnings = %v, want no Wi-Fi note: no network is meant to be on the air", res.Warnings)
+	}
+}
+
+func TestVerifyNamesTheRowsThatAreNotOnTheAir(t *testing.T) {
+	onAir, rows := renderedWifi(t, nil)
+	if len(onAir) != 4 {
+		t.Fatalf("the premise fails: the default settings leave %d rows on the air, want 4: %v", len(onAir), onAir)
+	}
+	off := func(r routeros.Object) routeros.Object {
+		c := routeros.Object{}
+		for k, v := range r {
+			c[k] = v
+		}
+		c["disabled"] = "true"
+		c["running"] = "false"
+		return c
+	}
+	drop := func(rs []routeros.Object, i int) []routeros.Object {
+		return append(rs[:i], rs[i+1:]...)
+	}
+	for _, tc := range []struct {
+		name string
+		edit func([]routeros.Object) []routeros.Object
+		want string
+	}{
+		{"one off", func(rs []routeros.Object) []routeros.Object {
+			rs[3] = off(rs[3])
+			return rs
+		}, onAir[3] + " is switched off"},
+		{"two off", func(rs []routeros.Object) []routeros.Object {
+			rs[0] = off(rs[0])
+			rs[1] = off(rs[1])
+			return rs
+		}, onAir[0] + " and " + onAir[1] + " are switched off"},
+		{"three off", func(rs []routeros.Object) []routeros.Object {
+			rs[0] = off(rs[0])
+			rs[1] = off(rs[1])
+			rs[2] = off(rs[2])
+			return rs
+		}, onAir[0] + ", " + onAir[1] + " and " + onAir[2] + " are switched off"},
+		{"one missing", func(rs []routeros.Object) []routeros.Object {
+			return drop(rs, 2)
+		}, onAir[2] + " is not on the router"},
+		{"off and missing", func(rs []routeros.Object) []routeros.Object {
+			rs[0] = off(rs[0])
+			return drop(rs, 3)
+		}, onAir[0] + " is switched off; " + onAir[3] + " is not on the router"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rs := make([]routeros.Object, len(rows))
+			copy(rs, rows)
+			rs = tc.edit(rs)
+			f := takenOverFake()
+			f.Tables["interface/wifi"] = rs
+			res := verifyRouter(t, f, func(j *Job, _ *conn) { j.wifiOn = onAir })
+			if res.OK || res.Failed != "Wi-Fi is switched on" {
+				t.Fatalf("verify = %+v", res)
+			}
+			if got := detailOf(res, "Wi-Fi is switched on"); got != tc.want {
+				t.Errorf("detail = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// wifiRows is the fixture other tests reach for; it must be the rows the
+// default settings render, in the same order.
+func TestWifiRowsAreTheRowsTheDefaultSettingsRender(t *testing.T) {
+	_, rendered := renderedWifi(t, nil)
+	fixture := wifiRows(nil)
+	if len(rendered) != len(fixture) {
+		t.Fatalf("rendered %d Wi-Fi rows, fixture has %d", len(rendered), len(fixture))
+	}
+	for i := range fixture {
+		if rendered[i]["name"] != fixture[i]["name"] {
+			t.Errorf("row %d: rendered name %q, fixture %q", i, rendered[i]["name"], fixture[i]["name"])
 		}
 	}
 }

@@ -188,13 +188,16 @@ type Job struct {
 	// moved on and does nothing (expireIfStill).
 	expiry *time.Timer
 
-	// resolve and expectWifi are step 6's two inputs that cannot be read off
-	// the router: whether a name lookup through it can mean anything from
-	// here, and whether the router's part has radios at all. run sets both from
-	// the job's own document before verify runs, and nothing else reads them,
-	// so they need no lock of their own.
-	resolve    func(ctx context.Context, addr, name string) error
-	expectWifi bool
+	// resolve and wifiOn are step 6's two inputs that cannot be read off the
+	// router: whether a name lookup through it can mean anything from here, and
+	// the /interface/wifi rows the rendered settings leave on the air
+	// (reconcile.ProbeSpec.WifiInterfaces). Rows the settings switch off, and
+	// every row on a radio they switch off, are not among them: check 6
+	// requires each one, and an empty list means there is no Wi-Fi to check.
+	// run sets both from the job's own document before verify runs, and nothing
+	// else reads them, so they need no lock of their own.
+	resolve func(ctx context.Context, addr, name string) error
+	wifiOn  []string
 	// testSSH is where the tests stash the fake router they wired this job
 	// against. It is typed any on purpose: internal/routeros/sshtest imports
 	// testing, so naming its type here would drag the testing package — and

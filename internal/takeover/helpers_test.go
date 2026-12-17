@@ -654,6 +654,24 @@ func reviewedJobParts(t *testing.T, tweak func(*Config)) (*Job, *sshtest.Server,
 	return j, srv, ran, res
 }
 
+// reviewedJobEditing is reviewedJobParts with the REST router and an optional
+// edit to the settings made after Start and before Review, as the wizard's
+// forms would.
+func reviewedJobEditing(t *testing.T, f *routeros.Fake, edit func(*intent.Document)) (*Job, *sshtest.Server) {
+	t.Helper()
+	ctx := context.Background()
+	srv, _ := routerConsole(t)
+	j, _ := testJob(t, f, srv)
+	startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+	if edit != nil {
+		saveUnchecked(t, j, edit)
+	}
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatal(err)
+	}
+	return j, srv
+}
+
 // testCountry and testTimezone are the country and the time zone the
 // household in these tests chooses (launch-safety spec T9). They are the two
 // Defaults chose for every router before the household was asked, so every
@@ -671,6 +689,17 @@ func choosePlace(d *intent.Document) {
 	for band, r := range d.Wifi.Radios {
 		r.Country = testCountry
 		d.Wifi.Radios[band] = r
+	}
+}
+
+// guestWifiOff is the wizard's unticked "Turn on guest Wi-Fi": the guest
+// network's SSID is saved switched off.
+func guestWifiOff(doc *intent.Document) {
+	off := false
+	for i := range doc.Wifi.SSIDs {
+		if doc.Wifi.SSIDs[i].Key == "guest" {
+			doc.Wifi.SSIDs[i].Enabled = &off
+		}
 	}
 }
 
@@ -732,11 +761,88 @@ func takenOverFake() *routeros.Fake {
 	return f
 }
 
-// wifiRows builds both Wi-Fi interfaces with the same flags, so one test can
-// break one flag across the whole radio set.
+// wifiOf renders the job's settings the way a take-over does, and returns the
+// /interface/wifi rows the rendered settings leave on the air and the rows a
+// router running the set would print for them.
+func wifiOf(t *testing.T, j *Job, job store.TakeoverJob) (onAir []string, rows []routeros.Object) {
+	t.Helper()
+	doc, set, _, err := j.renderFor(&job, renderedCreds{
+		ServicePassword: "aw-test-password", AdminPassword: "admin-test-password",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	onAir = reconcile.ProbeSpecFor(doc, set, nil).WifiInterfaces
+	i := 0
+	for _, o := range set.Objects {
+		if o.Menu != "/interface/wifi" {
+			continue
+		}
+		name := o.Target
+		if o.Op == "add" {
+			name = o.Props["name"]
+		}
+		disabled := "false"
+		if o.Props["disabled"] == "yes" {
+			disabled = "true"
+		}
+		running := "true"
+		if disabled == "true" {
+			running = "false"
+		}
+		rows = append(rows, routeros.Object{
+			".id": "*w" + strconv.Itoa(i), "name": name, "disabled": disabled, "running": running,
+		})
+		i++
+	}
+	return onAir, rows
+}
+
+// renderedWifi is wifiOf for a fresh ax3 job, with an optional edit to the
+// default settings first.
+func renderedWifi(t *testing.T, edit func(*intent.Document)) (onAir []string, rows []routeros.Object) {
+	t.Helper()
+	srv, _ := routerConsole(t)
+	j, _ := testJob(t, takenOverFake(), srv)
+	if _, err := j.Start(context.Background(), "ajay",
+		StartRequest{Host: srv.Addr, User: "admin", Password: "pw"}); err != nil {
+		t.Fatal(err)
+	}
+	if edit != nil {
+		saveUnchecked(t, j, edit)
+	}
+	return wifiOf(t, j, mustActive(t, j))
+}
+
+// radio5gOff switches the 5 GHz radio off.
+func radio5gOff(doc *intent.Document) {
+	r := doc.Wifi.Radios["5g"]
+	r.Enabled = false
+	doc.Wifi.Radios["5g"] = r
+}
+
+// band5gUnused leaves every network on the 2.4 GHz band, so no network uses
+// the 5 GHz one.
+func band5gUnused(doc *intent.Document) {
+	for i := range doc.Wifi.SSIDs {
+		doc.Wifi.SSIDs[i].Bands = []string{"2g"}
+	}
+}
+
+// everyNetworkOff switches every Wi-Fi network off.
+func everyNetworkOff(doc *intent.Document) {
+	for i := range doc.Wifi.SSIDs {
+		off := false
+		doc.Wifi.SSIDs[i].Enabled = &off
+	}
+}
+
+// wifiRows builds both radios and the guest network's row on each, with the
+// same flags, so one test can break one flag across the whole radio set. The
+// order is the render's; TestWifiRowsAreTheRowsTheDefaultSettingsRender pins it.
 func wifiRows(flags map[string]string) []routeros.Object {
 	rows := []routeros.Object{}
-	for i, name := range []string{"wifi1", "wifi2"} {
+	for i, name := range []string{"wifi2", "wifi1", "wifi2-guest", "wifi1-guest"} {
 		row := routeros.Object{".id": "*w" + strconv.Itoa(i), "name": name}
 		for k, v := range flags {
 			row[k] = v

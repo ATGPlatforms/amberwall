@@ -312,6 +312,65 @@ func TestConfirmRunsEveryStepAndRecordsVersionOne(t *testing.T) {
 	}
 }
 
+// S9-1, bench 2: a take-over with the guest Wi-Fi unticked ended "unchecked",
+// because step 6 failed on the guest rows the settings themselves switch off.
+func TestATakeoverWithTheGuestWifiOffEndsDone(t *testing.T) {
+	f := takenOverFake()
+	j, srv := reviewedJobEditing(t, f, guestWifiOff)
+	_, rows := wifiOf(t, j, mustActive(t, j))
+	premise := false
+	for _, row := range rows {
+		if row["name"] == "wifi1-guest" && row["disabled"] == "true" {
+			premise = true
+		}
+	}
+	if !premise {
+		t.Fatalf("no guest row is switched off in the rendered settings: %v", rows)
+	}
+	f.Tables["interface/wifi"] = rows
+	srv.Exec = afterResetConsole(srv)
+	if err := j.Confirm(context.Background(), "ajay", ConfirmPhrase, "", false); err != nil {
+		t.Fatal(err)
+	}
+	waitForFinish(t, j, StateDone)
+}
+
+// S9-1, bench 2: a row the rendered settings leave on the air but the router
+// reports switched off fails step 6, and the job's sentence names the row.
+func TestAFailedWifiCheckNamesTheRowInTheJobsSentence(t *testing.T) {
+	f := takenOverFake()
+	j, srv := reviewedJobEditing(t, f, nil)
+	// routerConsole answers no admin read, so record that admin was on before
+	// the reset as a real preflight would; classification then names a router
+	// whose script ran every line "unchecked" rather than "partial".
+	adminWasOn(t, j.cfg.Store)
+	_, rows := wifiOf(t, j, mustActive(t, j))
+	found := false
+	for i, row := range rows {
+		if row["name"] == "wifi1-guest" {
+			row["disabled"] = "true"
+			row["running"] = "false"
+			rows[i] = row
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no guest row in the rendered settings: %v", rows)
+	}
+	f.Tables["interface/wifi"] = rows
+	srv.Exec = afterResetConsole(srv)
+	if err := j.Confirm(context.Background(), "ajay", ConfirmPhrase, "", false); err != nil {
+		t.Fatal(err)
+	}
+	st := waitForFinish(t, j, StateFailed)
+	if st.Classification != ClassUnchecked {
+		t.Errorf("classification = %q, want %q", st.Classification, ClassUnchecked)
+	}
+	if want := "Wi-Fi is switched on (wifi1-guest is switched off)"; st.Error != want {
+		t.Errorf("error = %q, want %q", st.Error, want)
+	}
+}
+
 // TestTheTakeOverBindsTheRouterItSetUp is launch-safety spec O1's binding by
 // the take-over: the router it set up is the one Amberwall manages from then
 // on, as the router connected and the one bound, whichever router was bound
