@@ -243,7 +243,7 @@ If a stage fails, the wizard says what happened under one of these titles, with 
 - "Amberwall stopped the set-up": the step says why. **Try again**.
 - "Your router is back the way it was": **Put back what you had** has worked. **Start again** begins a new set-up.
 
-**Put back what you had** loads the copy Amberwall kept before it started, and the router restarts with the settings it had. It needs the router's old admin password: if the step asks for it, type it under **Router admin password**.
+**Put back what you had** loads the copy Amberwall kept before it started, and the router restarts with the settings it had. It needs the router's old admin password: if the step asks for it, type it under **Router admin password**. The restart can take several minutes. Amberwall waits up to ten minutes for the router to accept that password and answer to the name it had, then says the copy took. If it hears something else, the step says what: nothing at all, the password refused, or another name.
 
 **Try again** prepares the new configuration again, and takes you back to **Ready to set up your router** to confirm. It never replaces the copy of your old settings, which stays the way back. If the router had already been cleared, that step has no **Stop this set-up** (see [Taking over your router](#taking-over-your-router)): press **Set up my router**.
 

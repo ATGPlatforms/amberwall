@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -122,8 +123,13 @@ func TestARestoreThatDidNotTakeEndsFailedWithTheCredentialsKept(t *testing.T) {
 	if st.Classification != ClassPartial {
 		t.Errorf("classification = %q, want the one it had", st.Classification)
 	}
-	if !strings.Contains(lastMessage(st), "cannot confirm") {
-		t.Errorf("message = %q, want it to say the restore could not be confirmed", lastMessage(st))
+	job := lastJob(t, j)
+	host := restoreTarget(&job)
+	want := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took." +
+		` The router at ` + host + ` answered as "amberwall-router", not "home-router".`
+	if got := lastMessage(st); got != want {
+		t.Errorf("message = %q, want %q", got, want)
 	}
 	if got := lastJob(t, j).Creds; got != sealed {
 		t.Error("an unconfirmed restore must keep the credentials the next recovery signs in with")
@@ -1644,8 +1650,11 @@ func TestARestoreWithNoRecordedIdentityIsNeverConfirmed(t *testing.T) {
 	if st.Classification == ClassRestored {
 		t.Error("a restore nothing confirmed must not be reported as one that took")
 	}
-	if !strings.Contains(lastMessage(st), "cannot confirm") {
-		t.Errorf("message = %q, want it to say the restore could not be confirmed", lastMessage(st))
+	want := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took." +
+		" Amberwall recorded no name for this router before it started, so it has nothing to compare it with."
+	if got := lastMessage(st); got != want {
+		t.Errorf("message = %q, want %q", got, want)
 	}
 	if lastJob(t, j).Creds != sealed {
 		t.Error("the credentials must be kept: they may still be the only way in to this router")
@@ -1801,5 +1810,233 @@ func TestCheckAgainComesBackWhenTheRouterStopsAnsweringMidDiagnosis(t *testing.T
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal(`"Check again" never came back: the diagnosis reads the router with no deadline on it`)
+	}
+}
+
+func TestPutBackWaitsOutItsOwnWindow(t *testing.T) {
+	// S9-2: on bench 2 an ax3 took at least 3m24s to answer SSH again after a
+	// backup load, which left little or none of the take-over's five minutes to
+	// confirm it. Put back has a window of its own, separate from ReconnectWait,
+	// and a router that answers as itself inside that window is still confirmed.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	shrinkRestore(t, 3*time.Second)
+	putBackAfter(srv, 600*time.Millisecond)
+	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	waitForFinish(t, j, StateRestored)
+}
+
+func TestPutBackSaysNothingAnswered(t *testing.T) {
+	// A router that stops answering altogether leaves the failure sentence
+	// saying that nothing answered at the address Put back looked for it on.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	inner := srv.Exec
+	srv.Exec = func(cmd string) (string, int) {
+		if strings.HasPrefix(cmd, "/system/backup load") {
+			srv.Close()
+			return "", 0
+		}
+		return inner(cmd)
+	}
+	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	st := waitForFinish(t, j, StateFailed)
+	job := lastJob(t, j)
+	host := restoreTarget(&job)
+	want := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took." +
+		" Nothing answered at " + host + "."
+	if got := lastMessage(st); got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
+func TestPutBackSaysWhatTheRouterAnsweredLast(t *testing.T) {
+	// The failure sentence reports the router's last answer, not its first: a
+	// router that answered as the half-finished take-over and then went quiet
+	// leaves "Nothing answered", not the name it gave before.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	shrinkRestore(t, 2*time.Second)
+	logs := captureLog(t)
+	inner := srv.Exec
+	var loaded atomic.Bool
+	var reads atomic.Int32
+	srv.Exec = func(cmd string) (string, int) {
+		if strings.HasPrefix(cmd, "/system/backup load") {
+			loaded.Store(true)
+			return "", 0
+		}
+		if loaded.Load() && strings.Contains(cmd, "/system/identity") {
+			if reads.Add(1) == 2 {
+				srv.Close()
+			}
+		}
+		return inner(cmd)
+	}
+	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	st := waitForFinish(t, j, StateFailed)
+	// Premise: the log shows the router's answer change from the half-finished
+	// take-over to nothing at all.
+	var answers []string
+	for _, line := range strings.Split(logs.String(), "\n") {
+		if strings.Contains(line, `msg="put back: the router's answer changed"`) {
+			answers = append(answers, line)
+		}
+	}
+	firstAnother, thenNothing := -1, -1
+	for i, line := range answers {
+		if firstAnother < 0 && strings.Contains(line, `outcome="another identity"`) {
+			firstAnother = i
+		}
+		if firstAnother >= 0 && i > firstAnother && thenNothing < 0 && strings.Contains(line, `outcome="no answer"`) {
+			thenNothing = i
+		}
+	}
+	if firstAnother < 0 || thenNothing < 0 {
+		t.Fatalf("the log does not show another identity then no answer: %q", logs.String())
+	}
+	job := lastJob(t, j)
+	host := restoreTarget(&job)
+	want := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took." +
+		" Nothing answered at " + host + "."
+	if got := lastMessage(st); got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
+func TestPutBackSaysThePasswordWasNotAccepted(t *testing.T) {
+	// When the admin password the user typed is wrong, the load still goes out
+	// by the service key, and the wait sees the router refuse that password.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	putBack(srv)
+	if _, err := j.Recover(ctx, "ajay", "restore", "not-the-password"); err != nil {
+		t.Fatal(err)
+	}
+	if !ranOnPrefix(srv, "/system/backup load") {
+		t.Fatal("the load must go out by the service key even when the typed password is wrong")
+	}
+	st := waitForFinish(t, j, StateFailed)
+	job := lastJob(t, j)
+	host := restoreTarget(&job)
+	want := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took." +
+		" The router at " + host + " did not accept the admin password you typed."
+	if got := lastMessage(st); got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
+func TestPutBackSaysWhenTheNameCannotBeRead(t *testing.T) {
+	// A router that lets the typed password in but will not say its name has
+	// not answered as itself, and the sentence says its name could not be read
+	// rather than quoting an empty one.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	putBack(srv)
+	inner := srv.Exec
+	var loaded atomic.Bool
+	srv.Exec = func(cmd string) (string, int) {
+		if strings.HasPrefix(cmd, "/system/backup load") {
+			loaded.Store(true)
+		}
+		if loaded.Load() && strings.Contains(cmd, "/system/identity") {
+			return "", 1
+		}
+		return inner(cmd)
+	}
+	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	st := waitForFinish(t, j, StateFailed)
+	job := lastJob(t, j)
+	host := restoreTarget(&job)
+	want := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took." +
+		" The router at " + host + " let Amberwall in, but its name could not be read."
+	if got := lastMessage(st); got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
+func TestPutBackLogsEachChangeInTheRoutersAnswer(t *testing.T) {
+	// The log has one line per change in what the router answers, and none for
+	// a probe that repeats the answer before it.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	shrinkRestore(t, 3*time.Second)
+	putBackAfter(srv, 300*time.Millisecond)
+	logs := captureLog(t)
+	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	waitForFinish(t, j, StateRestored)
+	var lines []string
+	for _, line := range strings.Split(logs.String(), "\n") {
+		if strings.Contains(line, `msg="put back: the router's answer changed"`) {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) != 2 {
+		t.Fatalf("the log has %d lines for the router's answer changing, want 2: %q", len(lines), logs.String())
+	}
+	jobField := "job=" + strconv.FormatInt(lastJob(t, j).ID, 10)
+	for _, want := range []string{
+		`outcome="another identity"`, "name=amberwall-router", "level=INFO", "after=", jobField,
+	} {
+		if !strings.Contains(lines[0], want) {
+			t.Errorf("the first line is %q, want %q in it", lines[0], want)
+		}
+	}
+	for _, want := range []string{
+		"outcome=confirmed", "name=home-router", "level=INFO", "after=", jobField,
+	} {
+		if !strings.Contains(lines[1], want) {
+			t.Errorf("the second line is %q, want %q in it", lines[1], want)
+		}
+	}
+}
+
+func TestPutBackSaysTheRouterIsRestartingAndForHowLong(t *testing.T) {
+	// The wizard's live line says the router is restarting with the old
+	// settings and how long that can take, after the event that says the load
+	// went out.
+	ctx := context.Background()
+	j, srv, _ := failedTakeover(t)
+	putBack(srv)
+	drain(j)
+	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	waitForFinish(t, j, StateRestored)
+	msgs := drain(j)
+	loadAt := -1
+	for i, p := range msgs {
+		if p.Step == StepReset && p.Status == "running" && p.Message == "putting your old settings back" {
+			loadAt = i
+			break
+		}
+	}
+	if loadAt < 0 {
+		t.Fatalf("the progress stream never showed the backup loading: %+v", msgs)
+	}
+	want := "the router is restarting with your old settings, which can take up to " + RestoreWait.String()
+	restartAt := -1
+	for i, p := range msgs[loadAt+1:] {
+		if p.Step == StepReset && p.Status == "running" && p.Message == want {
+			restartAt = loadAt + 1 + i
+			break
+		}
+	}
+	if restartAt < 0 {
+		t.Fatalf("the progress stream never said %q: %+v", want, msgs)
 	}
 }

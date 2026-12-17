@@ -68,7 +68,7 @@ const (
 	//
 	// It is what makes the restore's confirmation mean something. The restore
 	// is confirmed only when the pre-reset identity answers at the pre-reset
-	// address (restoreConfirmed), and a stock CHR answers to "MikroTik". So
+	// address (probeRestore), and a stock CHR answers to "MikroTik". So
 	// does a router whose take-over stopped before step 4 set its identity,
 	// which is why classify.go calls a router answering to it one the script
 	// never reached only when it has no service user either
@@ -779,7 +779,7 @@ func brokenTakeover(t *testing.T, rig *chrRig, place func(script string) (string
 	if _, err := j.Recover(ctx, "ci", "restore", rig.password); err != nil {
 		t.Fatal(err)
 	}
-	restored := waitForJobState(t, j, StateRestored, 6*time.Minute)
+	restored := waitForJobState(t, j, StateRestored, RestoreWait+time.Minute)
 	if restored.Classification != ClassRestored {
 		t.Errorf("classification after a restore = %q, want %q", restored.Classification, ClassRestored)
 	}

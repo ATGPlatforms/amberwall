@@ -988,15 +988,26 @@ func shrinkProbeTimeout(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { ProbeTimeout = old })
 }
 
-// shrinkReconnect makes the five-minute reconnect window a few milliseconds,
-// for the tests that wait it out. ReconnectWait and ProbeInterval are package
-// variables for exactly this (plan decision P18), and no test in this package
-// runs in parallel, so changing them for one test changes nothing for another.
+// shrinkReconnect makes the five-minute reconnect window and Put back's
+// ten-minute restore window a few milliseconds, for the tests that wait them
+// out. ReconnectWait, RestoreWait and ProbeInterval are package variables for
+// exactly this (plan decision P18), and no test in this package runs in
+// parallel, so changing them for one test changes nothing for another.
 func shrinkReconnect(t *testing.T, wait, interval time.Duration) {
 	t.Helper()
-	oldWait, oldInterval := ReconnectWait, ProbeInterval
-	ReconnectWait, ProbeInterval = wait, interval
-	t.Cleanup(func() { ReconnectWait, ProbeInterval = oldWait, oldInterval })
+	oldWait, oldRestore, oldInterval := ReconnectWait, RestoreWait, ProbeInterval
+	ReconnectWait, RestoreWait, ProbeInterval = wait, wait, interval
+	t.Cleanup(func() { ReconnectWait, RestoreWait, ProbeInterval = oldWait, oldRestore, oldInterval })
+}
+
+// shrinkRestore makes Put back's ten-minute restore window a few milliseconds,
+// for the tests that wait it out, leaving ReconnectWait and ProbeInterval
+// alone.
+func shrinkRestore(t *testing.T, wait time.Duration) {
+	t.Helper()
+	old := RestoreWait
+	RestoreWait = wait
+	t.Cleanup(func() { RestoreWait = old })
 }
 
 // shrinkAddressWait makes check 3's sixty-second wait for an internet address
@@ -1130,6 +1141,24 @@ func putBack(srv *sshtest.Server) {
 	srv.Exec = func(cmd string) (string, int) {
 		if strings.HasPrefix(cmd, "/system/backup load") {
 			restored.Store(true)
+			return "", 0
+		}
+		if restored.Load() {
+			return was(cmd)
+		}
+		return broken(cmd)
+	}
+}
+
+// putBackAfter is putBack except the router answers as its old self only d
+// after the load command, for the tests about a router that takes its time
+// coming back.
+func putBackAfter(srv *sshtest.Server, d time.Duration) {
+	var restored atomic.Bool
+	broken, was := partialTakeoverConsole(srv), routerConsoleExec(srv)
+	srv.Exec = func(cmd string) (string, int) {
+		if strings.HasPrefix(cmd, "/system/backup load") {
+			time.AfterFunc(d, func() { restored.Store(true) })
 			return "", 0
 		}
 		if restored.Load() {
