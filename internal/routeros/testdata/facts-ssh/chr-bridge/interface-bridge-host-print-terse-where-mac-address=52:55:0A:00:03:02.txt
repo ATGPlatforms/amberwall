@@ -1,0 +1,2 @@
+0 D mac-address=52:55:0A:00:03:02 interface=ether2 bridge=rc37b on-interface=ether2
+

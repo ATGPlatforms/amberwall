@@ -1,0 +1,3 @@
+[
+  {".id": "*7", "name": "aw-dhcp-main", "interface": "bridge", "address-pool": "aw-pool-main", "lease-time": "1d", "address-lists": "aw-net-main", "disabled": "false", "comment": "aw:net:main:dhcp", "dynamic": "false"}
+]

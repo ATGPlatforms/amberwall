@@ -1,0 +1,109 @@
+schemaVersion: 2
+router:
+  profile: hap-ax3
+  identity: home-router
+  timezone: Europe/London
+wan:
+  interface: ether1
+  type: dhcp
+  ipv6: {enabled: true, prefixDelegation: true}
+networks:
+  - key: main
+    name: Home
+    kind: main
+    vlan: 1
+    subnet: 192.168.88.0/24
+    gateway: 192.168.88.1
+    dhcp: {rangeStart: 192.168.88.100, rangeEnd: 192.168.88.254, leaseTime: 1d}
+    ports: [ether2, ether3, ether4, ether5]
+    mdnsRelay: false
+  - key: guest
+    name: Guests
+    kind: guest
+    vlan: 20
+    subnet: 192.168.20.0/24
+    gateway: 192.168.20.1
+    dhcp: {rangeStart: 192.168.20.100, rangeEnd: 192.168.20.254, leaseTime: 4h}
+    ports: []
+    mdnsRelay: false
+wifi:
+  radios:
+    "2g": {enabled: true, channelWidth: 20/40mhz, channel: auto, txPower: auto, country: United Kingdom}
+    "5g": {enabled: true, channelWidth: 20/40/80mhz, channel: auto, txPower: auto, country: United Kingdom}
+  ssids:
+    - {key: home, name: MyHome, passphrase: "correct horse battery", security: wpa2-wpa3, network: main, bands: ["2g", "5g"], hidden: false, clientIsolation: false}
+    - {key: guest, name: MyHome-Guest, passphrase: "welcome-2026", security: wpa2, network: guest, bands: ["2g", "5g"], hidden: false, clientIsolation: true}
+dns:
+  upstream: {mode: doh, provider: quad9}
+  adlists:
+    - {key: hagezi-pro, url: "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/main/hosts/pro.txt", enabled: true}
+  safeSearch: {enabled: true}
+  forceLocalDns: true
+  blockDnsBypass: true
+  localRecords:
+    - {name: nas.home, address: 192.168.88.10}
+  blockedDomains:
+    - {domain: example.com, includeSubdomains: true}
+  allowedDomains:
+    - {domain: needed.example.net, includeSubdomains: false}
+protect:
+  threatFeeds:
+    - {key: feodo, enabled: true}
+    - {key: spamhaus-drop, enabled: true}
+    - {key: dshield, enabled: true}
+    - {key: cins-army, enabled: false}
+    - {key: firehol-level1, enabled: true}
+  logHits: true
+  portScanDetection: true
+devices:
+  - key: kids-ipad
+    mac: "AA:BB:CC:DD:EE:FF"
+    name: Kids iPad
+    icon: tablet
+    group: kids
+    reservedIp: 192.168.88.50
+    notes: ""
+    paused: false
+    schedule: {enabled: true, allow: {mon-fri: ["07:00-20:00"], sat-sun: ["08:00-21:00"]}}
+    notifyPresence: false
+  - key: old-tv
+    mac: "AA:BB:CC:DD:EE:01"
+    name: Old TV
+    icon: tv
+    reservedIp: 192.168.88.51
+    notes: "paused until replaced"
+    paused: true
+    notifyPresence: false
+groups:
+  - {key: kids, name: Kids}
+rules:
+  - key: no-tiktok-kids
+    name: No TikTok for kids
+    enabled: true
+    action: block
+    target: {type: domain, value: tiktok.com, includeSubdomains: true}
+    scope: {type: group, ref: kids}
+    direction: outbound
+    schedule: null
+  - key: no-telnet
+    name: No telnet anywhere
+    enabled: true
+    action: block
+    target: {type: port, value: "23", protocol: tcp}
+    scope: {type: all}
+    direction: outbound
+    schedule: {days: [mon, tue, wed, thu, fri], from: "09:00", to: "17:00"}
+vpn:
+  wireguard:
+    enabled: true
+    listenPort: 13231
+    subnet: 10.44.0.0/24
+    privateKey: "dGVzdC1vbmx5LTMyLWJ5dGUtcGxhY2Vob2xkZXIteHg=" # 32 bytes decoded, test-only placeholder
+    endpoint: {mode: mikrotik-cloud}
+    peers:
+      - {key: ajay-phone, name: "Ajay's phone", publicKey: "pPeerPublicKeyBase64ForTestsOnly00000000000=", address: 10.44.0.2/32, allowLan: true, createdAt: "2026-08-27T00:00:00Z"}
+security:
+  services: {winbox: lan, ssh: lan, wwwSsl: lan, www: off, api: off, apiSsl: off, ftp: off, telnet: off}
+  managementSources: []
+  managementFromWan: false
+  neighborDiscovery: lan

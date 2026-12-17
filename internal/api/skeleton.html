@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amberwall</title>
+<style>
+  :root { --ok:#009E73; --warn:#E69F00; --bad:#D55E00; --info:#0072B2; --muted:#6B7280; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+  main { max-width: 28rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.25rem; } .card { background: #1e293b; border-radius: .75rem; padding: 1rem; margin: .75rem 0; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .4rem; }
+  .up .dot { background: var(--ok); } .down .dot { background: var(--bad); } .unknown .dot { background: var(--muted); }
+  input, button { font: inherit; padding: .5rem .75rem; border-radius: .5rem; border: 1px solid #334155; }
+  input { background: #0f172a; color: inherit; width: 100%; box-sizing: border-box; margin: .25rem 0; }
+  button { background: var(--info); color: white; border: 0; cursor: pointer; margin-top: .5rem; }
+  .hidden { display: none; } .err { color: var(--bad); } small { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Amberwall</h1>
+  <section id="auth" class="card">
+    <form id="setup-form" class="hidden">
+      <h2>Create the admin account</h2>
+      <input id="setup-user" placeholder="Username" autocomplete="username">
+      <input id="setup-pass" type="password" placeholder="Password (8+ characters)" autocomplete="new-password">
+      <input id="setup-code" placeholder="Setup code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-describedby="setup-code-help">
+      <p><small id="setup-code-help">Amberwall printed it when it started. On the computer running Amberwall, run <code>docker logs amberwall</code>.</small></p>
+      <button type="submit">Create account</button>
+    </form>
+    <form id="login-form" class="hidden">
+      <h2>Sign in</h2>
+      <input id="login-user" placeholder="Username" autocomplete="username">
+      <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password">
+      <button type="submit">Sign in</button>
+    </form>
+    <p id="auth-err" class="err"></p>
+  </section>
+  <section id="dash" class="hidden">
+    <div class="card unknown" id="wan-card">
+      <div class="row"><strong><span class="dot"></span>Internet</strong><span id="wan-state">checking…</span></div>
+      <div class="row"><small id="wan-rates"></small></div>
+    </div>
+    <div class="card"><div class="row"><strong>Devices</strong><span id="devices"></span></div></div>
+    <div class="card"><div class="row"><strong>New alerts</strong><span id="alarms"></span></div></div>
+    <small>Skeleton page — the full app replaces this once <code>make web</code> is built in (Task 12).</small>
+  </section>
+</main>
+<script src="/skeleton.js"></script>
+</body>
+</html>

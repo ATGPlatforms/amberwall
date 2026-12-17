@@ -1,0 +1,9 @@
+       routerboard: yes                
+        board-name: hAP ax^3           
+             model: C53UiG+5HPaxD2HPaxD
+     serial-number: REDACTED           
+     firmware-type: ipq6000            
+  minimum-firmware: 7.8                
+  current-firmware: 7.8                
+  upgrade-firmware: 7.24.1             
+

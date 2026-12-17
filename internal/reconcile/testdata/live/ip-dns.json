@@ -1,0 +1,3 @@
+[
+  {".id": "*0", "allow-remote-requests": "true", "cache-size": "65536", "address-list-extra-time": "1d", "servers": "9.9.9.9,149.112.112.112", "use-doh-server": "https://dns.quad9.net/dns-query", "verify-doh-cert": "true"}
+]

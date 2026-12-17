@@ -1,0 +1,28 @@
+name: govulncheck
+# A workflow of its own, not a job in ci.yml: the weekly run must not rerun
+# the CHR integration job, and the docs lane's edits to ci.yml stay apart.
+on:
+  pull_request:
+  push: { branches: [main] }
+  # Mondays at 06:00 UTC, so a new CVE shows even when the code hasn't changed.
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+# Least privilege by default (docs spec DL5): this workflow only reads.
+permissions:
+  contents: read
+
+# Every job runs on ubuntu-24.04, not ubuntu-latest, which becomes Ubuntu 26 on 2026-10-19:
+# the runner changes on purpose, with a green run, never by itself.
+jobs:
+  govulncheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # The same Go as ci.yml: the newest patch release of 1.27, whose
+      # standard library is what this checks.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version: "1.27.x", check-latest: true, cache: true }
+      # An exact release, never @latest. It fails only on vulnerable code
+      # that Amberwall actually calls.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...

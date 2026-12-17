@@ -1,0 +1,28 @@
+name: codeql
+# CodeQL over Go, TypeScript and the workflows themselves (docs spec DL5).
+# Skipped while the repository is private: CodeQL needs Advanced Security
+# there, which is a paid setting. The condition holds on every trigger:
+# pull_request and push payloads always carry the repository, and schedule
+# payloads have carried it since GitHub's changelog of 2022-09-27
+# ("Additional information available in github.event payload for scheduled
+# workflow runs").
+on:
+  pull_request:
+  push: { branches: [main] }
+  schedule:
+    - cron: "0 7 * * 1"
+permissions:
+  contents: read
+jobs:
+  codeql:
+    runs-on: ubuntu-24.04
+    if: github.event.repository.private == false
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          languages: go, javascript-typescript, actions
+      - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1

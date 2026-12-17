@@ -1,0 +1,6 @@
+[
+  {".id": "*0", "name": "all", "builtin": "true", "dynamic": "false", "comment": ""},
+  {".id": "*1", "name": "none", "builtin": "true", "dynamic": "false", "comment": ""},
+  {".id": "*a", "name": "WAN", "builtin": "false", "dynamic": "false", "comment": "aw:net:list:wan"},
+  {".id": "*b", "name": "LAN", "builtin": "false", "dynamic": "false", "comment": "aw:net:list:lan"}
+]

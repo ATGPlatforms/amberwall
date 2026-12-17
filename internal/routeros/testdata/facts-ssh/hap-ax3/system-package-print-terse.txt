@@ -1,0 +1,3 @@
+0 name=wifi-qcom version=7.24.1 build-time=2026-08-21 13:06:38 scheduled= size=11.0MiB
+1 name=routeros version=7.24.1 build-time=2026-08-21 13:06:38 scheduled= size=13.3MiB
+

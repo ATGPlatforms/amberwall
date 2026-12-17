@@ -1,0 +1,2 @@
+0 L radio-mac=AA:BB:CC:00:00:07 countries=all interface=wifi1 bands=5ghz-a:20mhz,5ghz-ax:20mhz,20/40/80mhz
+1 L radio-mac=AA:BB:CC:00:00:0A countries=all interface=wifi3 bands=6ghz-ax:20mhz,20/40/80mhz

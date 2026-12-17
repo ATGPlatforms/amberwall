@@ -1,0 +1,138 @@
+schemaVersion: 3
+router:
+  hardware:
+    board: hAP ax^3
+    ports:
+      - ether1
+      - ether2
+      - ether3
+      - ether4
+      - ether5
+    radios:
+      2g:
+        interface: wifi2
+        band: 2ghz-ax
+      5g:
+        interface: wifi1
+        band: 5ghz-ax
+  identity: amberwall-router
+  timezone: ""
+wan:
+  interface: ether1
+  type: dhcp
+  ipv6:
+    enabled: false
+    prefixDelegation: true
+networks:
+  - key: main
+    name: Home
+    kind: main
+    vlan: 1
+    subnet: 192.168.88.0/24
+    gateway: 192.168.88.1
+    dhcp:
+      rangeStart: 192.168.88.100
+      rangeEnd: 192.168.88.254
+      leaseTime: 1d
+    ports:
+      - ether2
+      - ether3
+      - ether4
+      - ether5
+    mdnsRelay: false
+  - key: guest
+    name: Guests
+    kind: guest
+    vlan: 20
+    subnet: 192.168.20.0/24
+    gateway: 192.168.20.1
+    dhcp:
+      rangeStart: 192.168.20.100
+      rangeEnd: 192.168.20.254
+      leaseTime: 4h
+    ports: []
+    mdnsRelay: false
+wifi:
+  radios:
+    2g:
+      enabled: true
+      channelWidth: 20/40mhz
+      channel: auto
+      txPower: auto
+      country: ""
+    5g:
+      enabled: true
+      channelWidth: 20/40/80mhz
+      channel: auto
+      txPower: auto
+      country: ""
+  ssids:
+    - key: home
+      name: Amberwall
+      passphrase: correct-horse-battery-staple-01
+      security: wpa2-wpa3
+      network: main
+      bands:
+        - 2g
+        - 5g
+      hidden: false
+      clientIsolation: false
+    - key: guest
+      name: Amberwall Guest
+      passphrase: purple-forest-copper-anchor-02
+      security: wpa2
+      network: guest
+      bands:
+        - 2g
+        - 5g
+      hidden: false
+      clientIsolation: true
+dns:
+  upstream:
+    mode: plain
+    servers:
+      - 9.9.9.9
+      - 149.112.112.112
+  adlists: []
+  safeSearch:
+    enabled: false
+  forceLocalDns: true
+  blockDnsBypass: false
+  localRecords: []
+  blockedDomains: []
+  allowedDomains: []
+protect:
+  threatFeeds:
+    - key: feodo
+      enabled: true
+    - key: spamhaus-drop
+      enabled: true
+    - key: firehol-level1
+      enabled: true
+  logHits: true
+  portScanDetection: true
+devices: []
+groups: []
+rules: []
+vpn:
+  wireguard:
+    enabled: false
+    listenPort: 13231
+    subnet: 10.44.0.0/24
+    privateKey: ""
+    endpoint:
+      mode: manual
+    peers: []
+security:
+  services:
+    api: "off"
+    apiSsl: "off"
+    ftp: "off"
+    ssh: lan
+    telnet: "off"
+    winbox: lan
+    www: "off"
+    wwwSsl: lan
+  managementSources: []
+  managementFromWan: false
+  neighborDiscovery: lan

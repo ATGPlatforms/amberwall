@@ -1,0 +1,19 @@
+                   uptime: 4d15h41m7s         
+                  version: 7.24.1 (stable)    
+               build-time: 2026-08-21 13:06:38
+          minimum-version: 7.5                
+              free-memory: 655.0MiB           
+             total-memory: 1024.0MiB          
+                      cpu: ARM64              
+                cpu-count: 4                  
+            cpu-frequency: 864MHz             
+                 cpu-load: 1%                 
+           free-hdd-space: 91.4MiB            
+          total-hdd-space: 128.0MiB           
+  write-sect-since-reboot: 806                
+         write-sect-total: 20233              
+               bad-blocks: 0%                 
+        architecture-name: arm64              
+               board-name: hAP ax^3           
+                 platform: MikroTik           
+

@@ -1,0 +1,4 @@
+- Fixes #
+- The tests I ran:
+- Every commit carries a `Signed-off-by:` trailer (`git commit -s`).
+- AI assistance, if any: I understand and answer for every line of this change.

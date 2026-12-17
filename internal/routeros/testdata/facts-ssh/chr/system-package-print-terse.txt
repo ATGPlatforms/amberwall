@@ -1,0 +1,2 @@
+0 name=routeros version=7.24.1 build-time=2026-08-21 13:06:38 scheduled= size=19.9MiB
+

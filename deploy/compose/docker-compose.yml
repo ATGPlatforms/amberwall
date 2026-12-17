@@ -1,0 +1,55 @@
+services:
+  amberwall:
+    # The dev image, built by `make docker`. The release attaches a copy of
+    # this file whose one image: line names the release's tag and digest.
+    image: amberwall:dev
+    container_name: amberwall
+    restart: unless-stopped
+    ports:
+      - "${AW_BIND_ADDR:?Set AW_BIND_ADDR in .env to this computer's address on the household network}:8443:8443"
+      - "${AW_BIND_ADDR:?Set AW_BIND_ADDR in .env to this computer's address on the household network}:5514:5514/udp"
+    volumes:
+      - amberwall-data:/data
+    environment:
+      AW_LISTEN: ":8443"
+      AW_SYSLOG_LISTEN: ":5514"
+      # The address the ports above are published on (N1): passed into the
+      # container so Amberwall's security check knows Docker binds it to this
+      # one address, and "listening on any network it can reach" stays off a
+      # normal install.
+      AW_BIND_ADDR: "${AW_BIND_ADDR}"
+      # The household's timezone, for "today" on the screens and the daily usage table.
+      TZ: "${TZ:?Set TZ in .env to the household's time zone, like Europe/London}"
+      # Optional: the master key from a secret store, kept apart from the data
+      # volume so a copy of the volume alone cannot open the router's
+      # credentials. Empty means unset: the key in the volume is used.
+      AW_MASTER_KEY: "${AW_MASTER_KEY:-}"
+      # Optional: comma-separated addresses or CIDRs of reverse proxies whose
+      # X-Forwarded-For is read. Empty means unset.
+      AW_TRUSTED_PROXIES: "${AW_TRUSTED_PROXIES:-}"
+    # Hardening (launch-safety spec §11.1): the server writes only /data and
+    # /tmp; it needs no capabilities and must not gain any; 1 GiB covers the
+    # password hashing peak many times over.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65532:65532"
+    mem_limit: 1g
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  amberwall-data:
+    # The fixed volume name (DL4): without it compose prefixes the project
+    # directory, and a household that moves the folder — or saves the next
+    # release's file in a new one — meets a silently empty volume and a
+    # fresh setup code.
+    name: amberwall-data

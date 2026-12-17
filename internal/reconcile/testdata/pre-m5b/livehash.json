@@ -1,0 +1,11 @@
+{
+  "chr-ci-after": "ae5cb4086f7d740abb9ae99c6b6788c5d2c6b690cf1a45cc6dee020fecec5f21",
+  "chr-ci-base": "2caeb8d25aadac7fdfac4f395f23f87316ffa9c80a9b39ecb3d894017746540a",
+  "chr-ci-before": "20bd679b7df5053e96d4f813a4592acbf183f3a7198b0b2f70138ca8f3444387",
+  "hap-ax3-home-after": "e07f0948f4edf91c58e3c90cc2208de0bedc99d5e9c1e4ce5697ff16dffab5b2",
+  "hap-ax3-home-base": "067e9544d83332f92fc444bb6666f58f9a0eadfb12283d1c0f22330c0a2bee43",
+  "hap-ax3-home-before": "cdc944bd9d3fcf87171aa1b5461c4e5193112ef36580ff171c491778dad7cc8a",
+  "rb5009-home-after": "be0e1c5f6b92fa90a8cf17a4de3f1148fe690e5d3045369cab7a3062775fa212",
+  "rb5009-home-base": "349ec7ea29c70543cda9b0c2aecf1b0222b0b052204e9c1c585a4ce69cdcaba2",
+  "rb5009-home-before": "a62d75cc96bf5ec59e78614b042721ae73967fb503fd3b85dcb3b7a1900c5fe6"
+}

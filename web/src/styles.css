@@ -1,0 +1,318 @@
+/* Figtree is committed to web/public/fonts and served by the router — never
+   fetched at run time: with the internet down a CDN font would break the app,
+   and either way the request would tell a third party the household opened
+   it (spec §1). The licence ships beside it as figtree-OFL.txt. */
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree.woff2') format('woff2-variations');
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+
+  /* semantic — unchanged, byte for byte */
+  --ok: #009E73; --warn: #E69F00; --bad: #D55E00; --bad-text: #e8752a; --info: #0072B2;
+
+  /* surfaces — warm brown-black, not slate */
+  --bg: #15120F;      /* was #0f172a */
+  --card: #221D19;    /* was #1e293b */
+  --card-2: #2C2521;  /* NEW */
+  --line: #38302A;    /* was #334155 */
+
+  /* ink */
+  --text: #F2EDE8;    /* was #e2e8f0 */
+  --muted: #A89C92;   /* was #8b94a3 */
+  --warn-ink: #1A1200; /* text on --warn fills (spec §2): 8.25:1 — white there is 2.25:1 */
+
+  /* radii — NEW */
+  --r-card: 18px; --r-ctl: 14px; --r-well: 14px; --r-pill: 999px;
+
+  /* One fact, stated once: how far the phone's fixed tab bar — and the home
+     indicator inset it carries — reaches up the page. The shell's main pads
+     by it and the draft tray docks on it (hearth.css), and the root's scroll
+     padding below clears it, so none of them can drift from the bar. It is
+     here, not on .aw-app, because the root is the document's scroller and a
+     custom property is only seen below the element that sets it (M5c W1). */
+  --aw-tab-clearance: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+/* M5c W1: Tab scrolls a control below the fold only just into view — flush
+   with the bottom of the viewport, under the fixed tab bar and the docked
+   tray, where no one can see what has focus. Scroll padding on the scroller
+   (the root) raises that edge by the chrome's height: the tab bar, plus the
+   tray while PendingBanner publishes its clearance. Only while the phone's
+   tab bar is mounted: the desktop's sidebar and in-flow tray, and the gate
+   screens, have nothing fixed over the page. Measured in a real browser by
+   web/e2e/scroll-clearance.spec.ts. */
+:root:has(.aw-tabs) {
+  scroll-padding-bottom: calc(var(--aw-tab-clearance) + var(--aw-tray-clearance, 0px));
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Figtree', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+/* Plain text breaks a word only when the word cannot fit its line (bench
+   2026-09-27 finding 39). A website name or an IPv6 address is one long word,
+   and without this it ran out of its row and widened the page, which then
+   scrolled sideways on the phone after a pinch-zoom. break-word, not
+   anywhere: it leaves a box's minimum width alone, so no button label breaks
+   mid-word to make room. pre, code keep their own anywhere rule below. */
+body { overflow-wrap: break-word; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+/* The 5rem bottom pad this rule used to carry belonged to the old fixed
+   nav.tabs bar and it went with it (Task 4): the shell sizes its own page
+   clearance in the live safe-area inset (.aw-app main, hearth.css), and the
+   gate screens — which render without a shell — no longer wear 80 px of
+   nothing at the bottom. */
+/* A card's heading is a card's heading whichever level it sits at: the shared
+   forms (forms/*.tsx) use h3 because the take-over wizard nests them under
+   its own step headings, and without this the Network screen's h3 cards would
+   render larger than every h2 card elsewhere on the browser's own defaults. */
+h1 { font-size: 1.25rem; } h2, h3 { font-size: 1rem; }
+/* Unstyled anchors default to the UA's blue, which fails contrast on both
+   dark backgrounds below — match body text and rely on the native
+   underline (kept, not removed here) to mark them as links. */
+a { color: var(--text); }
+/* §7's visible focus indicator, drawn ONCE for the whole app (Wave B3 §1,
+   F4): the library's ring — 2px solid, offset 2px — is the
+   single source for every element, replacing the per-component copies the
+   library used to draw. Those copies left every element outside the library
+   on the UA default, which the polish brief's F4 found invisible in Safari
+   on a blue button. The one deliberate difference lives on in hearth.css:
+   .aw-tab insets the ring (offset -2px) so the bar's corners cannot clip it.
+   Ruling R-D-2 (Wave D): the ring's token is --text. F4 asked for --text
+   and the branch shipped --warn; every surface passed WCAG either way, but
+   the weakest (the amber tray, 7.08:1) put an amber ring beside an amber
+   button at the most consequential moment there is. --text is 14.35:1 on
+   --card and 16.04:1 on --bg, and the ring walk (focus-ring.spec.ts)
+   asserts the colour per stop so the token cannot drift again silently. */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* The UA's own figure margin is 1em 40px, which indents a Wi-Fi QR code (and
+   its "Show password" button) off-centre inside a card on a phone. */
+figure { margin: 0.5rem 0; }
+/* pre and code carry the router's own words — certificate fingerprints,
+   /export terse lines, the take-over script — whose line breaks no phone
+   width can hold. They wrap inside their own box instead of scrolling the
+   whole page sideways (F7): in the installed PWA there is no address bar,
+   so the overflow slid every screen and detached the tab bar from the
+   content. Two blocks already wrapped (.aw-qr-config, .aw-diff-raw pre);
+   this is the rule, not the exception. The page-level escape was possible
+   because only /vpn was ever checked and the fixtures held "aa11" — the
+   check now runs on every route with real lengths, in
+   web/e2e/page-overflow.spec.ts. */
+pre, code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card { background: var(--card); border-radius: 0.75rem; padding: 1rem; margin: 0.75rem 0; }
+/* The legacy row: the redesign's .aw-row wraps (hearth.css, F12); this one
+   could not, and 24 sites still use it — Maintain's history row pushed
+   "Undo back to this" off a 320 px screen, DeviceDetail's merge row
+   overflowed by +307 px behind one long device name, AuditCard's reasons
+   squeezed into ~70 px columns, the take-over Stop sentence squeezed to
+   70x152 px. flex-wrap lets every one of them wrap instead of overflowing,
+   and the wrapped reading measured well in a real browser at 320 px: the
+   take-over sentence takes its own lines with the two answers below it,
+   and an audit row reads label, then title, then reason, then Fix —
+   full-width lines instead of four ~70 px columns. One companion cap was
+   needed: a select's intrinsic width is its widest option, and no wrap
+   fixes a control that is itself wider than the row (the merge select
+   measured 348 px in a 288 px row) — so a select takes at most the line
+   it sits on. */
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+/* F12's remaining clause (Wave D item 6): every row child may shrink below
+   its content size — text wraps before the row can overflow its line. The
+   select keeps its own width cap beside it. */
+.row > * { min-width: 0; }
+.row > select { max-width: 100%; }
+/* Wave D (item 6): the 16 px rule (iOS's zoom floor) meets .row's wrap in
+   the retention rows: the UA gives a number input ~87 px it never needs —
+   the fields hold four digits — and at 320 px "Usage by the minute"
+   (125 px) plus its field (118 px) exceeded the row's 250 px by ONE pixel,
+   dropping the field below its label while five siblings held their line.
+   A number input in a row is capped to the digits it holds, so label and
+   field share the line at every width (measured after the cap: label 125 +
+   field 103 + the 8 px gap = 236 < 250). */
+.row input[type="number"] { width: 4.5rem; }
+.muted { color: var(--muted); font-size: 0.85rem; }
+/* --bad-text, not --bad: the raw --bad orange is a background colour (the
+   dots, the danger button) and only reaches 4.32:1 as text on a card — the
+   "axe: /vpn off" scan caught it (WCAG 2 AA needs 4.5:1). #e8752a is the
+   same hue one lightness step up: 5.57:1 on a card, 6.23:1 on the page. */
+.err { color: var(--bad-text); }
+/* --warn reaches 7.41:1 on a card, comfortably past the 4.5:1 text bar, so
+   this needs no lightened variant the way .err needed --bad-text. */
+.warn { color: var(--warn); }
+/* The border is --muted, not --line, for the reason a quiet button's edge is
+   (hearth.css): a text box's fill is 1.12:1 on a card, so the border is what
+   shows where the box is, and --line measured 1.29:1 (bench 2026-09-27
+   finding 38). */
+input, select, button, textarea { font: inherit; padding: 0.5rem 0.75rem; border-radius: 0.5rem; border: 1px solid var(--muted); background: var(--bg); color: var(--text); }
+/* Item 18 (Wave B3 §4, Wave A's A1): iOS Safari zooms the page when a field
+   under 16 px takes focus, and the installed PWA has no address bar to
+   recover with. Every form control computes at 16 px through ONE rule —
+   the legacy controls rule above says `font: inherit`, which handed every
+   wrapped field its parent's 13.6px (Protect's and Settings' number fields
+   measured there). The textarea's private 16 px (Wave A) is folded in here;
+   body copy is untouched, and the checkbox/radio box keeps its own explicit
+   size below. */
+input, select, textarea { font-size: 16px; }
+textarea { display: block; width: 100%; }
+/* §7's 44px floor, extended to the native controls the screens still use
+   bare (Task 15's sweep). The library's .aw-btn has carried the floor since
+   the 34px rule's deletion (follow-up EE); everything here had not — text
+   inputs and selects rendered 37–39px, the legacy buttons 24–39px, and a
+   checkbox or radio drew at the UA's own 13px, untappable in a household's
+   hand. min-height lifts them all in one place; the floor is the sheet's
+   job, never a screen's. */
+input, select { min-height: 2.75rem; }
+/* The checkbox/radio box itself stays small — its tap target is the label
+   it sits in (next rule), which is the way a household actually aims and
+   the fix the brief prefers to a 44px slab. 20px keeps the box legible
+   next to 13.6px label text; accent-color ties the tick to the house
+   colour now that the box is big enough for it to read. */
+input[type="checkbox"], input[type="radio"] {
+  min-height: 0; min-width: 0;
+  width: 1.25rem; height: 1.25rem; flex: none;
+  accent-color: var(--warn); vertical-align: middle;
+}
+/* §7's floor for every disclosure (Wave B3 §5, M1): the take-over wizard's
+   two <summary> elements drew at the UA's own ~19 px — under the floor —
+   and Diff's raw-commands summary was the only one with a rule. ONE sheet
+   rule carries all of them now, with that rule's caret generalised:
+   display:flex suppresses the UA's own disclosure marker, which left the
+   commands reading as static text (Wave A finding 6), and the sheet draws
+   its own caret from currentColor, pointing right while closed and down
+   once open.
+   Wave D (item 6): the rule set no colour of its own — B3's --muted had
+   silently demoted the take-over's summaries from --text (14.35:1) to
+   --muted (6.23:1), and nobody asked for that: this rule sets the target
+   and the caret, never the ink. Summaries inherit --text again. The
+   ::-webkit-details-marker and list-style lines are belt-and-braces for
+   the WebKit this machine cannot verify (no WebKit exists here): display:
+   flex suppresses the UA marker in Chromium and Firefox, but older iOS
+   Safari draws its own marker beside the sheet's caret — doubling it.
+   Zero risk, and it closes the caret-doubling case on the bench day. */
+summary {
+  display: flex; align-items: center; min-height: 2.75rem; cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ""; flex: none; width: 0; height: 0;
+  border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  border-left: 6px solid currentColor; margin-right: 8px;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+/* A label that wraps its checkbox/radio IS the control's tap target: the
+   association makes every tap on the words toggle the box, so the label —
+   not the 20px box — is what must clear 44px. Flex + min-height make every
+   such label a 44px-tall target with the box centred; the gap replaces the
+   typed space after the input, which flex layout drops. */
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem;
+}
+/* §6's "Replaces" column is finally true (Wave B3 §2): every action button
+   renders the library Button, so the legacy `button`, `button.quiet` and
+   `button.danger` rules are gone with their last consumers — the pre-Hearth
+   --info blue with them. What remains is Ruling R-D-1's chip (Wave D,
+   revising Ruling O): the one button shape §6 never defined — a filter
+   toggle, and nothing else. PauseCard's one-shot actions stopped being
+   chips and took the library Button, so the chip class dresses the toggle
+   itself, never the .chips row: a stray control beside the chips cannot
+   inherit the look.
+   Pressed-versus-unpressed is carried by fill versus outline, never hue.
+   R-D-1's measured constraints, all three:
+   - the pressed fill is var(--muted) — 6.96:1 on --bg and 6.23:1 on --card,
+     BELOW the screen's actions (the amber primary fill is 7.41:1 on --card,
+     the quiet Button's label on its --card-2 fill 12.95:1) — where Ruling
+     O's filled --text pill measured 16.04:1 on the page ground, the
+     loudest object on /alerts;
+   - the unpressed boundary is 1px var(--muted) — 6.23:1 on --card and
+     6.96:1 on --bg, clearing SC 1.4.11's 3:1 — where Ruling O's --line
+     boundary measured 1.29:1 on --card and 1.44:1 on --bg and failed on
+     its own terms;
+   - the states stay distinguishable without colour vision: pressed is a
+     filled slab with dark ink on a light-for-this-app ground, unpressed a
+     hairline outline with light ink — a coverage-and-luminance difference
+     with no hue in it.
+   Pill radius; the Button's type (14.5/700, §3); the 44px floor; and no
+   min-width, which drew "All" as a 44×44 circle beside its 57–73 px
+   siblings. The chips stay aria-pressed toggles. */
+.chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+/* The labelled group inside a chips row (Wave D fix round): the row lays
+   the group and any sibling control out; the group lays only its toggles. */
+.chips-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-width: 0; }
+.chip {
+  /* 1rem of side padding, not the Button's 17px-equivalent: the shortest
+     chip ("All") carries ~20px of text, and at 0.75rem sides it measured
+     exactly 44×44 — a circle beside its 57–73 px siblings. At 1rem it is
+     a pill like the rest (measured 52×44 at 390 px, pinned in
+     chips.spec.ts). */
+  padding: 0.25rem 1rem;
+  font-size: 0.90625rem;
+  font-weight: 700;
+  min-height: 2.75rem;
+  border-radius: var(--r-pill);
+  background: transparent;
+  border: 1px solid var(--muted);
+  color: var(--text);
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] {
+  background: var(--muted);
+  border-color: var(--muted);
+  color: var(--bg);
+}
+/* Ruling N (Wave B1): a raw control made unavailable by hand carries
+   aria-disabled="true" — never the disabled attribute, whose arrival under a
+   focused control drops focus to <body> — and the unavailable look keys off
+   the attribute exactly as the library's does in hearth.css. Wave D (item
+   3): the rule named buttons only, and every CHECKBOX that carries the
+   attribute (Protect's five saving cards, Rules' per-rule On, Maintain's
+   force box) kept its fully-available look — a household taps a protection
+   toggle, sees no change in the control, and taps again. One rule now
+   covers every control that can carry it, at the library's own R-D-1 dim
+   (0.5 drew an in-flight label at 4.57:1, 0.07 above the AA bar; 0.6 gives
+   5.99:1). Pinned in Chromium in web/e2e/unavailable-controls.spec.ts:
+   with a write in flight, the checkbox's computed style differs from its
+   available state. */
+button[aria-disabled="true"],
+input[aria-disabled="true"],
+select[aria-disabled="true"],
+textarea[aria-disabled="true"],
+summary[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+/* nav.tabs lived here until Task 4 rebuilt the shell: the four-tab bar is
+   .aw-tabs (hearth.css) now, icon above label, and the old eight-link
+   text bar and its .active rule are gone with it. */
+.dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; }
+/* F12's safety net (Wave D item 6): a future bare <img> or <svg> must not
+   be able to overflow its container the way the QR once did — the QR is
+   fixed by class (.aw-qr), but a class only protects its own. Width is the
+   direction that scrolls a phone sideways, so both elements cap. img also
+   keeps height following the capped width; svg does NOT take height: auto,
+   because Sparkline's height is a design parameter of its own (a fixed
+   attribute with a stretching viewBox) that height: auto would silently
+   re-derive from the container's width. */
+img, svg { max-width: 100%; }
+img { height: auto; }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); } .dot.muted { background: var(--muted); }
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+/* .stack, not form.stack: a shared form embedded in the take-over wizard
+   (web/src/forms/, Task 16) renders as a div, because a form inside the
+   wizard's own form would be invalid HTML — and would submit it. */
+.stack { display: flex; flex-direction: column; gap: 0.5rem; }
+fieldset { border: 1px solid var(--line); border-radius: 0.5rem; margin: 0; }
+label { display: block; font-size: 0.85rem; color: var(--muted); }
+/* The footer (docs spec DL2): small, muted, one on every screen. In the
+   shell it sits above the phone tab bar's clearance — the bar is fixed and
+   overlays the viewport's bottom edge, so the footer's own padding clears
+   it; on the gate screens there is no bar and the plain padding serves. It
+   wraps at 320 px (labels and links inline, the · separators between). */
+footer.aw-footer { padding: 1.5rem 1rem; color: var(--muted); font-size: 0.85rem; text-align: center; }
+footer.aw-footer a { color: var(--muted); }
+footer.aw-footer p { margin: 0; }
+.aw-app > footer.aw-footer { padding-bottom: calc(var(--aw-tab-clearance) + var(--aw-tray-clearance, 0px) + 1.5rem); }

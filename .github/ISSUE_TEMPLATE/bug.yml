@@ -1,0 +1,54 @@
+name: Bug report
+description: Something did not work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste router exports, passwords, setup codes, or your master key.**
+        Security problems go to [private vulnerability reporting](https://github.com/ATGPlatforms/amberwall/security/advisories/new),
+        not to this form.
+  - type: input
+    id: version
+    attributes:
+      label: Amberwall version
+      description: From the footer at the bottom of every screen, or by running `docker exec amberwall /amberwalld version`.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: router
+    attributes:
+      label: Router model
+      placeholder: "hAP ax3"
+    validations:
+      required: true
+  - type: input
+    id: routeros
+    attributes:
+      label: RouterOS version
+      placeholder: "7.24.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is Amberwall installed?
+      options:
+        - Docker, with the compose file
+        - Docker, another way
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? What did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "From `docker logs amberwall`, with anything secret removed."
+      render: text

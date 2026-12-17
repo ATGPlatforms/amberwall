@@ -1,0 +1,186 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+# Least privilege by default (docs spec DL5): every job gets a read-only
+# token, and no job in this workflow needs more.
+permissions:
+  contents: read
+
+# Every job runs on ubuntu-24.04, not ubuntu-latest, which becomes Ubuntu 26 on 2026-10-19:
+# the runner changes on purpose, with a green run, never by itself.
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # 1.27.x with check-latest, not go-version-file: setup-go reads go.mod's
+      # "go 1.27.0" literally, and would test on 1.27.0 without its patches.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version: "1.27.x", check-latest: true, cache: true }
+      # An exact release, built with Go 1.27 (its SBOM and its own version
+      # line say go1.27.0). A build made with an older Go refuses this module.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with: { version: v2.14.0 }
+      - run: make test
+      # Every package's integration-tagged files, not three: the lanes vet
+      # ./... in every task, and CI must not miss what they catch.
+      - run: go vet -tags integration ./...
+      # Workflows are code: actionlint lints every one of them on every PR
+      # (docs spec DL5), pinned to an exact release like govulncheck.
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      # The scripts under scripts/ have Go tests of their own (the DCO check,
+      # the release scripts); make test covers ./cmd, ./internal and ./web,
+      # so they get this one step.
+      - run: go test ./scripts/...
+      - run: make build-noui
+  # The DCO check (docs spec DL5, ⚑10): every commit in the PR signed off by
+  # its author. Skipped while the repository is private — outside
+  # contributions cannot arrive there — by the same condition CodeQL uses.
+  dco:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request' && github.event.repository.private == false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0 }
+      - run: scripts/ci/dco.sh "$BASE_REF" "$HEAD_SHA"
+        env:
+          # refs/remotes/origin/ outright, the shape V-b1 fixed in check-version.sh:
+          # a fetched tag named origin/main would win the bare name's lookup.
+          BASE_REF: refs/remotes/origin/${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      # The notices check (docs spec DL8) needs Go beside Node: the generator
+      # reads the module list behind the binary the bundle embeds into.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version: "1.27.x", check-latest: true, cache: true }
+      - run: npm ci --prefix web
+      - run: npm --prefix web run lint
+      - run: make web-test
+      - run: make web
+      # The notices check: the committed THIRD_PARTY_NOTICES.md is what this
+      # tree's dependencies say it should be, or the PR says otherwise.
+      - run: make notices && git diff --exit-code THIRD_PARTY_NOTICES.md
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: make web-e2e
+  docker:
+    runs-on: ubuntu-24.04
+    needs: [unit, web]
+    steps:
+      # All history, tags included (docs spec DL2): the version stamp reads
+      # git describe, and at depth 1 it cannot reach a tag on an ancestor
+      # commit, so the stamp would fall back.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0 }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: version
+        run: |
+          v="$(make -s version)"
+          echo "version=$(printf '%s' "$v" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(printf '%s' "$v" | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+          tags: amberwall:ci
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ steps.version.outputs.commit }}
+      # RC-14 (launch-safety spec O8): backup, restore, the lock and the file
+      # modes, in the image. A multi-platform build can't be loaded into the
+      # runner's Docker, so the amd64 image is built again, from the cache
+      # the step above left, and loaded.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: amberwall:ci
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ steps.version.outputs.commit }}
+      - run: scripts/docker/backup-restore.sh amberwall:ci
+      # The hardened-compose smoke test (docs spec DL4) on the same loaded
+      # image: healthy, a backup inside, the labels and the licence texts.
+      - run: scripts/docker/smoke.sh amberwall:ci
+  integration:
+    runs-on: ubuntu-24.04
+    needs: unit
+    # 60 min covered the read-only and managed phases. The take-over phase adds
+    # three more real resets (two deliberately broken take-overs and the good
+    # one that follows their restores), the reboots the restores cause, a
+    # deliberate reboot mid-apply, and two full five-minute reconnect windows
+    # that the broken take-overs are meant to run out. It measures ~11 min on a
+    # KVM host, and the second CHR boot the read-only phase now needs is
+    # another ~20s. Reset and restore adds a third boot, a fourth inside its
+    # target and two take-overs: ~2 min on the same host (M5c Task 36). The
+    # headroom here is for a runner slower at everything.
+    timeout-minutes: 100
+    env:
+      CHR_BOOT_TIMEOUT: "1500"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # The unit job's Go, for the same reason: every patch release of 1.27.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version: "1.27.x", check-latest: true, cache: true }
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils unzip
+      - name: Enable KVM for the runner user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with: { path: scripts/chr/images/chr-*.img, key: "chr-${{ hashFiles('scripts/chr/VERSION') }}" }
+      - run: scripts/chr/run.sh start
+      - run: python3 scripts/chr/console.py set-password chr-ci-password
+      # The take-over goes FIRST, on a CHR nothing has touched. Step 1 reads
+      # the router over the SSH session it just signed in on, because a virgin
+      # RouterOS serves no REST at all (M2b Task 14b); running `make
+      # integration` before this would hand it an already-bootstrapped router
+      # and quietly stop testing that path.
+      #
+      # It hands the router it took over on to the managed phase (plan decision
+      # P12): make integration-managed runs on this CHR, with the credentials
+      # this step writes to $AW_CHR_ENV_FILE.
+      #
+      # The target itself fails when that file is not there, so a phase that
+      # *skipped* — every test in it skips when there is no fresh CHR — cannot
+      # read as a pass here and let the managed phase quietly fall back. The
+      # check lives in the Makefile rather than as a step of its own so the
+      # env file's path has exactly one definition (see AW_CHR_ENV_FILE).
+      - name: Take over the CHR with the real job (fails if the phase skipped)
+        run: make integration-takeover
+      - run: make integration-managed
+      # M1's own suite and the values reads come last, on a CHR of their own.
+      # They sign in as admin and bootstrap, and the take-over above has set a
+      # new admin password and disabled the account, so they cannot use that
+      # guest; and Bootstrap rotates the amberwall service password, which
+      # would invalidate the env file the managed phase runs on if they went
+      # earlier.
+      - name: Boot a second CHR for M1's suite and the values reads
+        run: |
+          scripts/chr/run.sh stop
+          scripts/chr/run.sh start
+          python3 scripts/chr/console.py set-password chr-ci-password
+      - run: make integration
+      # Reset and restore (M5c §3.9) come last, on CHRs of their own. The
+      # first half takes a fresh CHR over and disconnects; the target then
+      # boots a fresh CHR in its place, the rig's factory reset, and the second
+      # half restores the kept settings onto it.
+      - name: Boot a third CHR for reset and restore
+        run: |
+          scripts/chr/run.sh stop
+          scripts/chr/run.sh start
+          python3 scripts/chr/console.py set-password chr-ci-password
+      - run: make integration-restore
+      - if: always()
+        run: scripts/chr/run.sh stop

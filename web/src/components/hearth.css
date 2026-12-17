@@ -1,0 +1,865 @@
+/* Hearth component sheet (spec §6) — one rule per component contract.
+   Nothing in this file names a colour literal: every colour is a token, and
+   hearth.css.test.ts fails the sheet if one slips in.
+
+   Coexistence with the legacy global sheet (styles.css): the screens keep
+   using the bare element rules (`button`, `.card`, `.row`) until their own
+   tasks migrate, so both sheets are live at once. They cannot collide:
+   every selector here starts with `.aw-` (specificity 0,1,0), which the
+   legacy bare element selectors (`button`, 0,0,1) can never outrank no
+   matter which file loads first — and no rule here is a bare element
+   selector, so nothing here can restyle a legacy element either. Of the
+   legacy declarations that still reach an `.aw-` control, `cursor:
+   pointer` is let through deliberately, and `font: inherit` is
+   re-declared by `.aw-btn` — but `.aw-iconbtn` sets no font of its own,
+   so the legacy `input, select, button { font: inherit }` genuinely
+   governs it there; harmless, since the button renders only an icon and
+   an aria-hidden numeral.
+
+   Depth: Hearth carries no shadows by design — "no shadows, warmth carries
+   depth" (the Hearth mockup). The brief's "spec's shadow" does not exist in
+   the spec; the surface, its 1px line border and the tokens carry it. */
+
+/* ---- Button ---------------------------------------------------------- */
+
+.aw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px; /* spec §7: the floor every interactive element clears */
+  padding: 0 17px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  /* quiet is the default variant (the app's most common button is a
+     secondary action) */
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.90625rem; /* 14.5 px, spec §3 */
+  font-weight: 700;
+  /* The look is the component's: a LinkAnchor wearing the button (the
+     tray's Review & apply, §5.1) must not inherit the UA's anchor
+     underline — an underlined button is a link lookalike. Same reset the
+     anchor forms of Card and Row carry for the same reason. */
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The edge is the only thing that shows where a quiet button is: its fill,
+   --card-2, is 1.11:1 on a card. --muted clears SC 1.4.11's 3:1 on every
+   surface (6.23:1 on --card, 6.96:1 on --bg, 5.62:1 on --card-2), where
+   --line measured 1.29:1 on a card (bench 2026-09-27 finding 38; R-D-1 moved
+   the chips' edge the same way). */
+.aw-btn-quiet { border: 1px solid var(--muted); }
+
+/* The identity button. --warn-ink is 8.25:1 on --warn; white is 2.25:1 —
+   the one failure in this milestone no gate but hearth.css.test.ts catches
+   before the task-14 axe sweep. */
+.aw-btn-primary { background: var(--warn); color: var(--warn-ink); }
+
+/* Transparent with the amber ring drawn through a token mix, after the
+   Hearth mockup's outline (1.5px): no hex. The mockup's 45% measured 2.57:1
+   on a card; 60% clears SC 1.4.11's 3:1 on every surface (3.53:1 on --card,
+   3.70:1 on --bg, 3.34:1 on --card-2; bench 2026-09-27 finding 38). --warn
+   is 7.41:1 on --card and 8.29:1 on --bg, so it passes as the label too. */
+.aw-btn-outline {
+  background: transparent;
+  color: var(--warn);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 60%, transparent);
+}
+
+.aw-btn-danger { background: var(--bad); color: var(--bg); } /* 4.83:1 */
+
+/* Ruling N (Wave B1): an unavailable library button renders
+   aria-disabled="true" and never the disabled attribute — a control that
+   disables itself while its own action runs would drop focus to <body> — so
+   the unavailable look keys off the attribute. (The legacy raw buttons are
+   styled by the legacy sheet, which carries the matching rule.)
+   Ruling R-D-1 (Wave D) sets the dim: opacity 0.5 drew the in-flight label
+   at 4.57:1 on --card — 0.07 above the 4.5 AA bar, a pass by a rounding
+   error — so 0.6 carries it to 5.99:1, real margin, still plainly
+   unavailable. */
+.aw-btn[aria-disabled="true"], .aw-iconbtn[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+
+/* The bare in-card action link (Connect's card CTAs, Alerts' "View device",
+   the wizard done step's "Go to Manage configuration"): a navigation that
+   acts like a button but was drawn as 19px of prose — under both §7 demands, the 44px
+   floor and the visible ring. inline-flex + min-height give it the target
+   without lifting it out of its card's text flow; the UA underline stays,
+   because these are real links and the sheet keeps the decoration that
+   marks them. */
+.aw-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The sprite strokes at 1.7; beside 700-weight label text the stroke
+   thickens (CSS beats the Icon's presentation attribute), per the mockup. */
+.aw-btn-icon { stroke-width: 2.2; flex: none; }
+
+/* ---- IconButton ------------------------------------------------------ */
+
+.aw-iconbtn {
+  position: relative; /* the badge anchors to the button, not the icon */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* 4.83:1 — the same pairing as the danger button. aria-hidden: the count
+   travels in the accessible name in words ("Alerts, 3 new"), never as a
+   bare digit the button's name would double or a screen reader would read
+   out of context. */
+.aw-iconbtn-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--bad);
+  color: var(--bg);
+  font-size: 10.5px; /* badge, spec §3 */
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---- Input ------------------------------------------------------------ */
+
+/* F14a: a text field takes its column's width. The UA default (~200 px in a
+   328 px column) left 128 px of dead space beside the Devices search box,
+   and "full width" is the sheet's job, never a screen's inline style — the
+   exact mistake F14b records one line below the same box. Themed by the
+   legacy input rule and color-scheme: dark; nothing here names a colour. */
+.aw-input { display: block; width: 100%; }
+
+/* ---- Stack ------------------------------------------------------------ */
+
+/* The screen's vertical rhythm (§3: gap between cards 12): every Hearth
+   screen lays its cards out with this, because spacing is the layout's job
+   and the legacy .card carried a margin the component must not. Children
+   keep their own margins (the h1's, a <p>'s); the stack only adds the gap
+   between blocks. */
+.aw-stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* The screen's wide layout (spec §4.4, Q4, measured in fix rounds 1–3):
+   the stack's column becomes a card grid — one-up at phone widths and
+   through the narrow tablet band (main's cap lifts at 600), two-up from
+   760 px with the phone shell untouched, three-up from 1197 px. The same
+   12px rhythm as .aw-stack; a screen swaps the one class for the other and
+   nothing else, because the breakpoints are the sheet's, never a screen's.
+   minmax(0, 1fr), not 1fr: a track must not be widened past its share by
+   the widest thing a card contains (a long device name, a sparkline). */
+.aw-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  /* Composition packs: a later one-column item fills the hole a wide item
+     leaves, instead of stranding it (the Devices tile rides beside Recent
+     alerts at two-up because Talking now, placed before it, cannot fit the
+     remaining track). Reading order stays DOM order; a screen that needs
+     strict visual sequence should not place a wide item ahead of small
+     ones it would reorder. */
+  grid-auto-flow: row dense;
+}
+
+/* Composition (final fix round): a cell can span. Two spans and a
+   full-width — a vocabulary of three, so nine screens compose rather than
+   each inventing a workaround. The classes are scoped to direct grid
+   children, because a span means nothing to a cell that is not one. */
+.aw-grid > .aw-span-all { grid-column: 1 / -1; }
+
+@media (min-width: 760px) {
+  /* Span 2 is honoured only where the grid has two tracks to span. Below
+     the two-up threshold the class carries no rule, so the item takes the
+     single full-width track — collapsing gracefully instead of conjuring
+     an implicit second column and a half-empty row. */
+  .aw-grid > .aw-span-2 { grid-column: span 2; }
+}
+
+/* The 40rem cap is the phone's, and it ends at 600: left standing in the
+   tablet band it was the band's whole problem — a two-up grid inside
+   640 px made a 768 px iPad's hero card narrower than a 390 px phone's
+   (measured, fix round 3). From 600 to the two-up threshold the grid is
+   one-up on full-width cards, which is strictly better than two narrower
+   ones. The 1320px content max is the desktop's; below 1024 it never
+   binds, it only stops the line growing absurdly on the widest tablets. */
+@media (min-width: 600px) {
+  .aw-app main { max-width: 1320px; }
+}
+
+/* Two-up starts at 760 px, and 760 is measured, not round: it is the
+   narrowest viewport whose two-up card is at least the phone's full-width
+   card (the 322 px floor) AND whose hero text block is no narrower than a
+   390 px phone's (139 px on the binding "Router health" hero — the two-up
+   card at 760 is 358 px, exactly the 390 px card, so the text blocks
+   match to the pixel). Below it, two-up produces something narrower than
+   one-up on a smaller screen — strictly worse than not going two-up at
+   all. desktop.spec.ts pins the column count either side and the text-
+   block headroom itself (at the band's floor, 600, where a lowered
+   threshold collapses it, and at the threshold), so moving this number
+   without re-measuring fails a test rather than an iPad. */
+@media (min-width: 760px) {
+  .aw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Three-up starts at 1197 px, and 1197 is measured, not round: it is the
+   narrowest viewport whose three-up tile holds the hero row's line with at
+   least 24 px of spare content width (the 7rem basis + the 12px gap + the
+   ~111 px "responding" pill ≈ 235 px line, against 1197's 274 px tile /
+   259 px of content — spare exactly 24 on the binding hero). The slack is
+   for an environment this one cannot see: our headless browser draws
+   overlay scrollbars of 0 px, but a real household's Windows or GTK
+   desktop takes 15–17 px out of the Dashboard's layout width, plus
+   sub-pixel rounding. At the first-measured riding width (1125) the spare
+   was exactly 0 px — correct here, wrapped there, invisible to every gate
+   run in the checking environment. Between the sidebar's 1024 and 1196
+   the grid stays two-up. This query is deliberately NOT the shell's 1024
+   block: the sidebar arrives where the shell has room, the third column
+   arrives where the content does with room to spare. desktop.spec.ts pins
+   the threshold and, separately, the spare itself, so a change that eats
+   the headroom fails a test while the pill is still technically riding. */
+@media (min-width: 1197px) {
+  .aw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---- Card ------------------------------------------------------------- */
+
+/* A surface and nothing else: --card, radius 18, 18px padding, the 1px
+   line. No shadow — Hearth carries depth in warmth, not shadows. The
+   colour and decoration declarations are no-ops on the div form and hold
+   the anchor form to body-text standards: an <a class="aw-card"> must not
+   inherit the UA's link blue or underline across the tile's text. And the
+   anchor form needs display: block, because an <a> is inline and nothing
+   here else makes it a surface: as a stack's or grid's direct child the
+   container blockifies it, but inside a plain div — the Dashboard's
+   Recent-alerts tile under a Section label — the inline box fragments
+   around its block children and paints its band of background over the
+   label's line (measured, desktop.spec.ts). A surface is a block. */
+.aw-card {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 18px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A card that is a hash target (the People card, /settings#people — ruling
+   E) must land below the sticky app bar, not under it: scrollIntoView
+   honours scroll-margin, and 56px bar + 12px stack gap puts the heading
+   where the next card's own rhythm starts. */
+.aw-card[id] { scroll-margin-top: 68px; }
+
+/* ---- Row ------------------------------------------------------------- */
+
+/* 56 px minimum; the action is a sibling of the row's main (which wraps
+   the avatar AND the text), so flex-wrap moves the whole slot, never
+   squeezing the title (F12). The colour and decoration declarations are
+   no-ops on the div form and hold the anchor form to body-text standards:
+   a whole-row link must not inherit the UA's link blue or underline. */
+.aw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The row-link form's chevron (F14b): muted — an affordance, not content —
+   and flex: none, so the main shrinks before the arrow does. */
+.aw-row-chev { color: var(--muted); flex: none; }
+
+/* The 14rem basis sits on .aw-row-main — the avatar and the text TOGETHER,
+   not the title alone — and is the wrap threshold, chosen on purpose
+   rather than on content: a 320 px phone offers a card row 320 − 2×16
+   gutter − 2×18 padding = 252 px, and 224 px + the 12 px gap + any real
+   action does not fit, so the action wraps below; at 390 px the row has
+   322 px and a single sm action (~80 px) fits beside the basis. The
+   title's own room is measured, per configuration, and pinned by the e2e
+   (Task 3) against spec §6: a bare row — no action, not a link — leaves
+   192 px at 320 px and 262 px at 390 px; the link form's chevron wraps at
+   320 px (192 px) and rides beside at 390 px (230 px); with a real
+   row-action button beside the strip the button wraps at both sizes,
+   leaving 160 px and 230 px. Task 8's shipped row — a link whose action is
+   an ICON-ONLY 44×44 control at the page's full width, not in a card —
+   rides at every phone width (280 ≤ 288) and leaves 200 px at 320 px and
+   270 px at 390 px; measured and pinned by the e2e, spec §6's fourth row. */
+
+.aw-row-main {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  /* §7's floor reaches the strip itself (Task 15): in the link form the
+     anchor IS the tap target, and title + subtitle drew it at ~37px —
+     under the floor even though the row around it is 56px. Height only:
+     the wrap basis and the title's measured room are horizontal, and the
+     56px row has the 7px to spare. */
+  min-height: 44px;
+  /* The link+action form's anchor IS this strip (Row.tsx): a control inside
+     a link is invalid HTML, so the anchor shrinks to the strip and the
+     action becomes the row's second flex child outside it. These two are
+     no-ops while the strip is a plain div and hold the anchor form to
+     body-text standards — no UA link blue, no underline — exactly as
+     .aw-row does for the whole-row link. */
+  color: inherit;
+  text-decoration: none;
+}
+
+.aw-row-text { flex: 1; min-width: 0; }
+.aw-row-title { font-size: 16px; font-weight: 600; }
+/* The hero form (§3's card-hero title role): rows whose title is the card's
+   headline — the Dashboard's Internet and Router cards — one step up the
+   type scale, per the mockup's .hero .t1 (19/700/−0.015em). */
+.aw-row[data-hero] .aw-row-title { font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
+/* The hero form's own basis, and it is measured, not derived (spec §6, the
+   fifth configuration; pinned by dashboard-layout.spec.ts): a hero row's
+   action is a status pill (~106–111 px), and at the 14rem list basis the
+   line is 224 + 12 + pill ≈ 342 px — wider than even a 390 px card's 320 px
+   of content — so the pill wrapped below the title at every phone width,
+   stranded under a dead gap. The basis covers avatar + text TOGETHER, so
+   the hero line is 112 + 12 + pill ≈ 230 px: the pill rides the title's
+   line at 320, 360 and 390 px alike, and the meta wraps inside the text
+   block instead — a two-line meta under the title is the deliberate look;
+   a pill stranded below a gap is not. */
+.aw-row[data-hero] .aw-row-main { flex-basis: 7rem; }
+/* The meta role is where rates and byte totals live (§3): their numerals
+   are tabular, so a ticking value does not reflow its row. */
+.aw-row-subtitle { margin-top: 2px; font-size: 13.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* flex: none — a slot the strip cannot squeeze (§6: a wrapped slot's width
+   never moves the strip's room). margin-left: auto rides it to the row's
+   far edge when it fits beside the strip. max-width: 100% is the wrap
+   contract's other half: a slot whose content is wider than the row (two
+   labelled buttons — LookupRows' Allow/Block measured 287 px on a 252 px
+   line) wrapped to its own line and then kept going, 2 px past a 320 px
+   viewport; a slot takes at most the line it sits on and its own content
+   wraps inside it. overflow-wrap: anywhere carries that to a name:
+   "Remove <name>" (Protect's name lists, Settings) is one long word, and
+   body's break-word does not count its breaks in a box's narrowest width,
+   so the button stayed as wide as the name, ran past its line and the page
+   scrolled sideways (bench 2026-09-27 finding 39, Task 12's review). The
+   slot never shrinks for the strip, so a word breaks only when it cannot
+   fit the line, never to make room. */
+.aw-row-action { flex: none; margin-left: auto; max-width: 100%; overflow-wrap: anywhere; }
+
+/* A row list: rows live in <li>s (screens key off them), and the rhythm is
+   the rows' own (56 px minimum) with the hairline drawn between them. In a
+   card (the Dashboard's lists) or bare under a Section label (Devices',
+   whose uncarded width is what keeps the row pause beside the strip at 320
+   px — spec §6's fourth row). The legacy ul.plain pads and rules every li;
+   screens still on it are untouched — this only applies under .aw-list. */
+.aw-list { list-style: none; margin: 0; padding: 0; }
+.aw-list > li:not(:last-child) { border-bottom: 1px solid var(--line); }
+
+/* Two row actions ride as one deliberate group (VPN's Remove and Replace,
+   Task 10): the sheet's 12 px rhythm between them — never the ~4 px a bare
+   whitespace node leaves between two inline buttons, the spacing §7's F13
+   condemns — and the group wraps as one slot with the row, the way a single
+   action does. The pair sits behind the house confirm, so the grouping is
+   ergonomic, not a guard: a fat-finger on either costs a tap on Keep. */
+.aw-row-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---- PeerQR (spec §8's VPN bullet, F6) ---------------------------------- */
+
+/* The one-time configuration's own well. The wrap itself (pre-wrap keeps
+   the config's real line breaks; overflow-wrap breaks the base64 tokens no
+   width could hold) now lives in the sheet's general pre, code rule — the
+   well only supplies the block's own ground and radius. Measured at 320 px
+   in web/e2e/vpn.spec.ts, and on every route in
+   web/e2e/page-overflow.spec.ts; jsdom cannot measure scrollWidth, which is
+   why the sheet carries the pin. */
+.aw-qr-config {
+  margin: 0;
+  padding: 12px;
+  background: var(--card-2);
+  border-radius: var(--r-well);
+}
+
+/* F6 item 3 (Wave C §5): every QR is generated at 512 px (qr-codes.test.ts
+   pins the generation) and sized HERE, not by fixed width/height
+   attributes — fluid to the card, never wider than 16rem, height auto so
+   the raster keeps its square without a non-integer pixel squeeze. The
+   default-scale codes drawn into 220 px or 180 px boxes smeared module
+   edges at the one moment that cannot be retried. */
+.aw-qr {
+  display: block;
+  width: min(100%, 16rem);
+  height: auto;
+}
+
+/* ---- ConfirmDialog ------------------------------------------------------ */
+
+/* The house's confirm for an instant, irreversible action (spec §9's
+   corrected F5 rule; the mechanics live in ConfirmDialog.tsx). The depth
+   treatment is the Drawer's — a fixed scrim above the app bar's z-index 1,
+   the panel above it, no shadow — with the panel centred instead of docked:
+   a question about the thing in front of you, not a place you navigate to.
+   Focus starts on the safe answer inside the panel; the sheet only owns the
+   surfaces here. */
+
+.aw-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  animation: aw-fade-in 160ms ease-out;
+}
+
+.aw-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: min(26rem, calc(100vw - 32px));
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 18px;
+}
+
+/* The card-headline role (§3, the drawer title's own): a confirm is titled
+   by its question, and the sentence under it is body text, not a footnote. */
+.aw-dialog-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
+.aw-dialog-body { margin: 10px 0 0; }
+/* The tray's actions row carried over: a wrapping pair with a real gap, so
+   the two answers are visibly one group rather than two stray buttons. */
+.aw-dialog-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+
+/* ---- Avatar ---------------------------------------------------------- */
+
+/* The 46 px well. The tone tints the well's colour; the icon inherits it
+   through currentColor. --bad and --info are fill-only tones (4.32:1 and
+   3.22:1 as text on --card) — they must never reach the row's label. */
+.aw-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: var(--r-well);
+  background: var(--card-2);
+  color: var(--muted);
+}
+.aw-avatar[data-tone="ok"] { color: var(--ok); }
+.aw-avatar[data-tone="warn"] { color: var(--warn); }
+.aw-avatar[data-tone="bad"] { color: var(--bad); }
+.aw-avatar[data-tone="info"] { color: var(--info); }
+
+/* ---- Pill ------------------------------------------------------------ */
+
+/* The status chip: dot + word on a tone-tinted ground. The word stays
+   --text at every tone — --ok on its own tint is 4.08:1, --bad 3.62:1,
+   --info 2.84:1, so the tint and the dot carry the tone. */
+.aw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--pill-tone) 15%, transparent);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.aw-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pill-tone); flex: none; }
+.aw-pill[data-tone="ok"] { --pill-tone: var(--ok); }
+.aw-pill[data-tone="warn"] { --pill-tone: var(--warn); }
+.aw-pill[data-tone="bad"] { --pill-tone: var(--bad); }
+.aw-pill[data-tone="info"] { --pill-tone: var(--info); }
+.aw-pill[data-tone="neutral"] { --pill-tone: var(--muted); }
+
+/* ---- Section --------------------------------------------------------- */
+
+/* A group heading, not a card: the label sits outside and above the cards
+   it groups. 12.5/700/+0.07em per spec §3. */
+.aw-section-label {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---- Stat ------------------------------------------------------------ */
+
+/* The stat tile: label and secondary line in the meta role, the value at
+   the stat size — 28/700/−0.025em — with tabular numerals, because a value
+   that ticks must not reflow its row (§3). The proportion bar is a track
+   and a fill; the tone maps through a var like Pill's, never a literal. */
+.aw-stat-label { font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.aw-stat-value { margin-top: 2px; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.aw-stat-secondary { margin-top: 2px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.aw-stat-bar { --bar-tone: var(--muted); margin-top: 8px; height: 6px; border-radius: 3px; background: var(--card-2); overflow: hidden; }
+.aw-stat-bar[data-tone="ok"] { --bar-tone: var(--ok); }
+.aw-stat-bar[data-tone="warn"] { --bar-tone: var(--warn); }
+.aw-stat-bar[data-tone="bad"] { --bar-tone: var(--bad); }
+.aw-stat-bar[data-tone="info"] { --bar-tone: var(--info); }
+.aw-stat-bar[data-tone="neutral"] { --bar-tone: var(--muted); }
+.aw-stat-bar-fill { height: 100%; border-radius: 3px; background: var(--bar-tone); }
+
+/* ---- Drawer ------------------------------------------------------------ */
+
+/* The phone's secondary navigation (spec §4.3): a 300 px panel over a scrim,
+   opened by the shell's hamburger. The mechanics live in Drawer.tsx; this
+   sheet owns the surfaces and the row contract. Depth stays flat — the scrim
+   separates the panel from the page, because Hearth carries no shadows. The
+   bottom inset is the tab bar's own treatment carried one layer up: the
+   panel covers the tab bar, so without it the last row sits under the home
+   indicator the inset exists for. */
+
+.aw-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  /* Above the app bar's own z-index: 1 (spec §4.1) — the panel covers the
+     bar while it is open, and the first render without this put the bar
+     through the drawer's header. */
+  z-index: 2;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  animation: aw-fade-in 160ms ease-out;
+}
+
+.aw-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  /* Same reason the scrim carries one: the drawer paints after the scrim in
+     DOM order, but a positive z-index on the app bar would beat auto. */
+  z-index: 2;
+  width: 300px; /* spec §4.3 */
+  /* The top inset is the app bar's own treatment carried over: a standalone
+     PWA with viewport-fit=cover draws under the status bar, and the panel's
+     first row — the mark — would sit in the notch. */
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  animation: aw-drawer-in 180ms ease-out;
+}
+
+/* The caller's header: the amber mark, the app's name, the router it serves
+   — §4.3's identity line. The mark is the identity pairing (amber ground,
+   --warn-ink figure, 8.25:1), the same one as the primary button. */
+.aw-drawer-head { display: flex; align-items: center; gap: 12px; padding: 4px; }
+.aw-drawer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: var(--r-well);
+  background: var(--warn);
+  color: var(--warn-ink);
+}
+.aw-drawer-title { font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
+.aw-drawer-meta { margin-top: 1px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+
+/* The caller's rows: every one a 44 px target (spec §7), the icon a muted
+   affordance beside the label, and no UA underline — that decoration marks
+   inline prose links, not a navigation row. */
+.aw-drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: var(--r-ctl);
+  color: var(--text);
+  text-decoration: none;
+}
+.aw-drawer-link-icon { color: var(--muted); flex: none; }
+
+@keyframes aw-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes aw-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .aw-drawer,
+  .aw-drawer-scrim,
+  .aw-dialog-scrim { animation: none; }
+}
+
+/* ---- Pending tray (spec §5.1) ------------------------------------------ */
+
+/* The one offer to review the change that is waiting. Amber is both the
+   identity and the "waiting for you" state (§2), so the tray is drawn in it:
+   a token-mix border over a card ground washed warm toward the top — depth
+   from warmth, never a shadow. On the phone it is DOCKED, fixed above the
+   tab bar at the page's own clearance variable, so it reads as part of the
+   chrome rather than the end of the content. Past the sidebar's breakpoint
+   it becomes the full-width band above the content (in flow — static), and
+   the shell's top bar carries the review button with the count. */
+.aw-tray {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: var(--aw-tab-clearance);
+  z-index: 1;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 10%, var(--card)), var(--card));
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  border-radius: var(--r-card);
+  padding: 18px;
+}
+
+/* The count line: the clock is the "waiting" mark, tinted --warn (7.41:1 on
+   the tray's ground) like the active tab. */
+.aw-tray-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.aw-tray-title .aw-tray-icon { color: var(--warn); flex: none; }
+
+/* The saved-here sentence is the secondary role (13.5/500/--mut, §3). */
+.aw-tray-body { margin: 6px 0 0; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+
+.aw-tray-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+
+@media (min-width: 1024px) {
+  .aw-tray { position: static; margin: 0 0 12px; }
+}
+
+/* ---- Diff (spec §5.2) --------------------------------------------------- */
+
+/* The old → new rows a review surface hangs under a set op's sentence. The
+   lines are the voice; the rows are the evidence, in the secondary role —
+   the previous value struck through, the new one in full ink, an em dash
+   where the property did not previously exist. Numerals are tabular so a
+   value that ticks does not reflow its row (§3). */
+.aw-diff { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.aw-diff-line { margin: 0; }
+.aw-diff-rows { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.aw-diff-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  font-size: 13.5px; /* the secondary role, §3 */
+  font-weight: 500;
+  color: var(--muted); /* 6.23:1 on --card */
+  font-variant-numeric: tabular-nums;
+}
+.aw-diff-label { color: var(--text); font-weight: 600; }
+.aw-diff-from { text-decoration: line-through; }
+.aw-diff-to { color: var(--text); font-weight: 600; }
+
+/* The raw commands (Task 13): Maintain's three renderers carried
+   line.detail — the RouterOS command itself — and the ruling keeps it for
+   the households (and the owner) who want to see exactly what goes to the
+   router, behind a collapsed disclosure reusing the take-over wizard's
+   wording. §1 keeps it off the primary surface; the summary is an
+   interactive element, so §7's 44 px floor applies to it too — carried by
+   the sheet's global summary rule (styles.css), which this block's own
+   private copy was folded into (Wave B3 §5); and the commands wrap rather
+   than scroll a 320 px phone sideways. */
+.aw-diff-raw { margin: 4px 0 0; }
+.aw-diff-raw pre {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---- Shell (spec §4) --------------------------------------------------- */
+
+/* --aw-tab-clearance, how far the fixed tab bar reaches up the page, is
+   stated once, on :root in styles.css (M5c W1 moved it there from .aw-app,
+   so the root's scroll padding can read it too). main's clearance and the
+   draft tray's dock (§5.1) both read it, so the tray can neither drift under
+   the bar nor strand above it when one of them moves. */
+
+/* The phone shell: a 56 px app bar, the page, and the four-tab bar. The
+   legacy sheet's `main` carried the 5rem bottom pad the old fixed tab bar
+   needed — unconditionally, which is why the gate screens (Login, Setup,
+   Unreachable) wore 80 px of nothing. The shell owns that clearance now,
+   sized in the live inset: on a notched phone the bar grows by exactly
+   what the home indicator takes, and the page's clearance grows with it.
+   A gate screen renders without the shell and keeps the flat 1rem.
+   The docked draft tray (§5.1) is fixed chrome too, so its clearance rides
+   on top: PendingBanner publishes `--aw-tray-clearance` — the tray's own
+   measured box plus one 12 px card gap — only while it is mounted, and
+   main pads for the tab bar AND the tray together. Padding only for the
+   tab bar is what let the tray permanently cover the bottom of every
+   screen that showed it (whole-branch review, Wave A finding 1); the
+   geometry is pinned per screen in web/e2e/pending-tray.spec.ts. */
+.aw-app main { padding-bottom: calc(var(--aw-tab-clearance) + var(--aw-tray-clearance, 0px)); }
+
+/* §4.1: 56 px, sticky, the card at 86% over what scrolls beneath it, one
+   hairline underneath. The top inset is the same treatment at the other
+   end: a standalone PWA with viewport-fit=cover draws under the status
+   bar, and without it the hamburger sits in the notch. */
+.aw-appbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+/* §3's screen-title role (23/700/−0.02em) — and it IS the page's h1 (§4.1):
+   the shell renders it, screens do not, so the name the bar shows is the
+   heading a screen-reader user lands on and no page carries two h1s or
+   none. flex: 1 puts it between the two 44 px controls; ellipsis because a
+   title the bar cannot hold must clip, not reflow the bar. The legacy
+   `h1 { font-size: 1.25rem }` loses here on specificity, on purpose. */
+.aw-appbar-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* §4.2: four tabs, icon above an 11 px label, 44 px floor, the page's own
+   bottom inset under them. The active signal is aria-current — the
+   attribute NavLink sets — and both visible signals key off the attribute:
+   --warn on the label, the amber pill behind the icon. Three signals, one
+   source, so they cannot drift apart. */
+.aw-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 22px);
+}
+
+.aw-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 0;
+  color: var(--muted); /* 6.23:1 on --card */
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* The one :focus-visible rule the sheet keeps for itself (Wave B3 §1): the
+   ring insets here, or the bar's corners would clip it on the right-hand
+   tab. Style, width and token (R-D-2: --text) are the global rule's own
+   (styles.css). */
+.aw-tab:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.aw-tab-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  height: 26px;
+  border-radius: var(--r-pill);
+}
+.aw-tab-label { line-height: 1; }
+.aw-tab[aria-current="page"] { color: var(--warn); } /* 7.41:1 on --card */
+.aw-tab[aria-current="page"] .aw-tab-glyph {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+/* §4.4: the desktop shell — the first breakpoint past the phone. The
+   permanent 250 px sidebar replaces the drawer and the tab bar, the app bar
+   keeps only the title and the bell, and main loses the 40rem cap for the
+   spec's 1320px. The mounting half of this query is App.tsx's DESKTOP
+   matchMedia, and the two must move together — this sheet cannot unmount
+   anything, and the drawer must be unmounted above 1024 px, not hidden:
+   a display:none drawer leaves a keyboard user a focus trap with no visible
+   panel (the failure desktop.spec.ts pins). The GRID's three-up threshold
+   is a separate, later breakpoint (1197 px, measured with scrollbar slack
+   — see .aw-grid): the sidebar is where the shell has room, the third
+   column is where the content does with room to spare. */
+@media (min-width: 1024px) {
+  .aw-app { --aw-sidebar: 250px; }
+
+  /* The bar spans the content side only: the title and the bell sit right
+     of the sidebar, as on the mockup, and nothing slides under it. */
+  .aw-appbar { margin-left: var(--aw-sidebar); }
+
+  .aw-app main {
+    /* The 1320px cap arrives at 600 (the grid's block); what is left here
+       is the sidebar's offset and the tab-bar clearance going away — the
+       page's bottom is flat again once nothing fixed sits under it. */
+    margin-left: calc(var(--aw-sidebar) + max((100% - var(--aw-sidebar) - 1320px) / 2, 0px));
+    padding-bottom: 1rem;
+  }
+
+  /* The drawer's surface, permanent: the same card ground and hairline the
+     phone panel carries (the drawer "becomes" the sidebar, §4.4), the same
+     safe-area treatment at the top, and the same rows — .aw-drawer-link is
+     the row contract, reused, not restyled for the sidebar. */
+  .aw-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--aw-sidebar);
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    background: var(--card);
+    border-right: 1px solid var(--line);
+  }
+
+  /* The active row is the active tab's construction carried over, not a
+     lookalike: --warn label on plain --card (7.41:1) and the 22% amber
+     tint drawn on the GLYPH'S WELL, never on the row — --warn over the
+     row tint composites to 4.85:1, a pass with a thinner margin than any
+     comparable pairing in the sheet, and tinting the row also tinted
+     under the label's text node. The well exists on every sidebar row
+     (transparent on the inactive ones) so the active row's label does not
+     shift sideways when the tint arrives. */
+  .aw-sidebar .aw-drawer-link .aw-drawer-link-icon {
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: transparent;
+  }
+  .aw-sidebar .aw-drawer-link[aria-current="page"] {
+    color: var(--warn);
+  }
+  .aw-sidebar .aw-drawer-link[aria-current="page"] .aw-drawer-link-icon {
+    color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 22%, transparent);
+  }
+}

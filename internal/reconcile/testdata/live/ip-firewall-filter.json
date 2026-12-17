@@ -1,0 +1,7 @@
+[
+  {".id": "*1", "chain": "input", "action": "accept", "src-address-list": "aw-mgmt", "in-interface-list": "LAN", "comment": "aw:fw:in:mgmt", "disabled": "false", "dynamic": "false"},
+  {".id": "*2", "chain": "input", "action": "accept", "connection-state": "established,related,untracked", "comment": "aw:fw:in:established", "disabled": "false", "dynamic": "false"},
+  {".id": "*3", "chain": "input", "action": "drop", "comment": "aw:fw:in:drop", "disabled": "false", "dynamic": "false"},
+  {".id": "*4", "chain": "forward", "action": "accept", "dst-address": "203.0.113.9", "comment": "let me in", "disabled": "false", "dynamic": "false"},
+  {".id": "*5", "chain": "forward", "action": "drop", "comment": "", "disabled": "false", "dynamic": "true"}
+]

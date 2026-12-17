@@ -1,0 +1,2 @@
+0 interface=wifi1 ssid=MyHome mac-address=AA:BB:CC:DD:EE:01 uptime=1h2m3s signal=-52 tx-rate=780.0Mbps rx-rate=866.7Mbps
+

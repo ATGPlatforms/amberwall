@@ -1,0 +1,118 @@
+schemaVersion: 3
+router:
+  hardware:
+    board: CHR
+    ports: [ether1, ether2]
+  identity: aw-chr
+  timezone: Europe/London
+wan:
+  interface: ether1
+  type: dhcp
+  ipv6: {enabled: false, prefixDelegation: false}
+networks:
+  - key: main
+    name: Lab
+    kind: main
+    vlan: 1
+    subnet: 192.168.88.0/24
+    gateway: 192.168.88.1
+    dhcp: {rangeStart: 192.168.88.100, rangeEnd: 192.168.88.200, leaseTime: 1d}
+    ports: [ether2]
+    mdnsRelay: false
+wifi: {radios: {}, ssids: []}
+dns:
+  # Plain upstream to QEMU's own resolver: CI must not depend on reaching a
+  # DoH provider, and the probe's DNS check is switched off there anyway.
+  upstream: {mode: plain, servers: [10.0.2.3]}
+  adlists: []
+  safeSearch: {enabled: false}
+  forceLocalDns: true
+  blockDnsBypass: false
+  localRecords: []
+  blockedDomains: []
+  allowedDomains: []
+protect: {threatFeeds: [], logHits: false, portScanDetection: false}
+devices:
+  # Two devices the rig's apply has to create: one paused, one on a bedtime.
+  # Both carry a reservedIp because a rule scopes to each of them - directly
+  # for the laptop, through the group for the tablet - and validate.go's
+  # scopedDevices makes one mandatory then. Both sit below the DHCP range
+  # start (192.168.88.100) and clear of the rig's own host address.
+  - key: rig-tablet
+    mac: "AA:BB:CC:00:00:01"
+    name: Rig tablet
+    icon: tablet
+    group: kids
+    reservedIp: 192.168.88.50
+    notes: ""
+    paused: true
+    notifyPresence: false
+  - key: rig-laptop
+    mac: "AA:BB:CC:00:00:02"
+    name: Rig laptop
+    icon: laptop
+    reservedIp: 192.168.88.51
+    notes: ""
+    paused: false
+    schedule: {enabled: true, allow: {mon-fri: ["07:00-20:00"], sat-sun: ["08:00-21:00"]}}
+    notifyPresence: false
+groups:
+  - {key: kids, name: Kids}
+rules:
+  # A scoped domain block: a /ip/dns/static row beside the filter rule.
+  - key: no-video-kids
+    name: No video for kids
+    enabled: true
+    action: block
+    target: {type: domain, value: kids-video.example, includeSubdomains: true}
+    scope: {type: group, ref: kids}
+    direction: outbound
+    schedule: null
+  # A port block on a schedule: the time= matcher, and the "all" scope, which
+  # renders in-interface-list=!WAN (spec §15.2).
+  - key: no-telnet
+    name: No telnet anywhere
+    enabled: true
+    action: block
+    target: {type: port, value: "23", protocol: tcp}
+    scope: {type: all}
+    direction: outbound
+    schedule: {days: [mon, tue, wed, thu, fri], from: "09:00", to: "17:00"}
+  # An address-range block scoped to one device: src-address-list=aw-dev-<key>,
+  # which is the lease's own address-lists property doing its job.
+  - key: no-doc-range
+    name: Block the documentation range
+    enabled: true
+    action: block
+    target: {type: cidr, value: 198.51.100.0/24}
+    scope: {type: device, ref: rig-laptop}
+    direction: outbound
+    schedule: null
+vpn:
+  wireguard:
+    enabled: true
+    listenPort: 13231
+    subnet: 10.44.0.0/24
+    privateKey: "QFX5kGKUZ4Xf1S2mYHVfKMAcXvYGCLkYNgH6nRq9dXk="
+    endpoint: {mode: manual, host: vpn.rig.invalid}
+    peers:
+      - key: rig-phone
+        name: Rig phone
+        publicKey: "mVYS8kmYzPbKHYm0lJDdyMnhbVJdWCsw7KQHQFvQqGM="
+        address: 10.44.0.2/32
+        allowLan: true
+        createdAt: "2026-09-20T00:00:00Z"
+      - key: rig-laptop
+        name: Rig laptop
+        publicKey: "xTIBA8dKBGmBnpROvGVKpcVmAmWpZdqLBQxLAJ5RGXs="
+        address: 10.44.0.3/32
+        allowLan: false
+        createdAt: "2026-09-20T00:00:00Z"
+security:
+  services: {winbox: lan, ssh: lan, wwwSsl: lan, www: off, api: off, apiSsl: off, ftp: off, telnet: off}
+  # QEMU user-mode networking presents a host-forwarded connection as coming
+  # from the gateway 10.0.2.2 on ether1 — the WAN side — so CI needs both of
+  # these or the rendered firewall locks the test runner out of the CHR.
+  managementSources: [10.0.2.0/24]
+  managementFromWan: true
+  neighborDiscovery: lan

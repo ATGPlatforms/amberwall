@@ -1,0 +1,6 @@
+set	Change guest network isolation rule: action → drop
+		/ip/firewall/filter set aw:fw:fwd:guest-isolation action=drop
+changed	guest network isolation rule was edited outside Amberwall: action → accept
+		/ip/firewall/filter changed action: accept → drop
+untagged	Someone added a protection rule outside Amberwall: to 203.0.113.9
+		/ip/firewall/filter untagged action=accept chain=forward dst-address=203.0.113.9

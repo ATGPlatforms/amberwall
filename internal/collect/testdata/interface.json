@@ -1,0 +1,6 @@
+[
+  {".id": "*1", "name": "ether1", "rx-byte": "812345678", "tx-byte": "98765432", "running": "true", "link-downs": "1"},
+  {".id": "*2", "name": "ether2", "rx-byte": "0", "tx-byte": "0", "running": "false", "link-downs": "0"},
+  {".id": "*6", "name": "bridge", "rx-byte": "512345678", "tx-byte": "88765432", "running": "true", "link-downs": "0"},
+  {".id": "*8", "name": "wifi1", "rx-byte": "112233", "tx-byte": "445566", "running": "false", "link-downs": "0"}
+]

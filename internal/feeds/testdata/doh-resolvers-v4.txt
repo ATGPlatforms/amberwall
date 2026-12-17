@@ -1,0 +1,23 @@
+# Title: DoH-IP-blocklists — IPv4 addresses of known DoH resolvers
+# Homepage: https://github.com/dibdot/DoH-IP-blocklists
+# License: GPL-3.0 (this fixture is the first 20 lines, captured 2026-09-07)
+1.0.0.1             # 1dot1dot1dot1.cloudflare-dns.com, one.one.one.one
+1.0.0.2             # security.cloudflare-dns.com
+1.0.0.3             # family.cloudflare-dns.com
+1.1.1.1             # 1dot1dot1dot1.cloudflare-dns.com, one.one.one.one
+1.1.1.2             # security.cloudflare-dns.com
+1.1.1.3             # family.cloudflare-dns.com
+1.10.10.10          # dns.nic.in
+1.12.12.12          # dns.pub, doh.pub, dot.pub
+1.34.46.92          # doh.killtw.im
+1.230.209.26        # agh.kyusang.win
+2.45.195.237        # block.abstergo.it
+2.59.170.20         # doh.centraleu.pi-dns.com, doh.eastas.pi-dns.com, doh.eastau.pi-dns.com, doh.eastus.pi-dns.com, doh.northeu.pi-dns.com, doh.pi-dns.com, doh.westus.pi-dns.com, dot.centraleu.pi-dns.com, dot.eastas.pi-dns.com, dot.eastau.pi-dns.com, dot.eastus.pi-dns.com, dot.northeu.pi-dns.com, dot.westus.pi-dns.com, easyhandshake.com, ko-18948-tr.xyz
+2.135.147.99        # kz-pav-w-p-1.nashkan.net
+3.9.180.22          # qual.cuprum.ru
+3.10.65.124         # uk01.dns4me.net
+3.33.139.32         # resolver.unstoppable.io
+3.33.242.199        # dns.lobbygod.com
+3.34.32.82          # kr-sel.doh.sb
+3.75.122.89         # yovbak.com
+3.140.31.159        # dns.sec511.com

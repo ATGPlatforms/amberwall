@@ -1,0 +1,3 @@
+DAd dst-address=0.0.0.0/0 routing-table=main gateway=10.0.2.2 immediate-gw=10.0.2.2%ether1 distance=1 scope=30 target-scope=10 vrf-interface=ether1
+D d dst-address=0.0.0.0/0 routing-table=main gateway=10.0.3.2 immediate-gw=10.0.3.2%rc37b distance=5 scope=30 target-scope=10 vrf-interface=rc37b
+

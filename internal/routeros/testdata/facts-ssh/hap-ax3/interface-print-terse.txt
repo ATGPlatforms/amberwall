@@ -1,0 +1,14 @@
+ 0 R  name=ether1 default-name=ether1 type=ether mtu=1500 actual-mtu=1500 l2mtu=1568 max-l2mtu=9214 vrf=main mac-address=AA:BB:CC:00:00:01 last-link-up-time=2026-08-31 20:03:24 link-downs=0
+ 1  S name=ether2 default-name=ether2 type=ether mtu=1500 actual-mtu=1500 l2mtu=1568 max-l2mtu=9214 vrf=main mac-address=AA:BB:CC:00:00:02 link-downs=0
+ 2  S name=ether3 default-name=ether3 type=ether mtu=1500 actual-mtu=1500 l2mtu=1568 max-l2mtu=9214 vrf=main mac-address=AA:BB:CC:00:00:03 link-downs=0
+ 3  S name=ether4 default-name=ether4 type=ether mtu=1500 actual-mtu=1500 l2mtu=1568 max-l2mtu=9214 vrf=main mac-address=AA:BB:CC:00:00:04 link-downs=0
+ 4  S name=ether5 default-name=ether5 type=ether mtu=1500 actual-mtu=1500 l2mtu=1568 max-l2mtu=9214 vrf=main mac-address=AA:BB:CC:00:00:05 link-downs=0
+ 5 R  comment=aw:net:bridge name=bridge type=bridge mtu=auto actual-mtu=1500 l2mtu=1560 vrf=main mac-address=AA:BB:CC:00:00:02 last-link-up-time=2026-08-31 20:03:11 link-downs=0
+ 6 R  name=lo type=loopback mtu=65536 actual-mtu=65536 vrf=main mac-address=00:00:00:00:00:00 last-link-up-time=2026-08-31 20:03:11 link-downs=0
+ 7 R  comment=aw:net:guest:vlan name=vlan-guest type=vlan mtu=1500 actual-mtu=1500 l2mtu=1556 vrf=main mac-address=AA:BB:CC:00:00:02 last-link-up-time=2026-08-31 20:03:11 link-downs=0
+ 8  S comment=aw:wifi:if:home:5g name=wifi1 default-name=wifi1 type=wifi actual-mtu=1500 l2mtu=1560 max-l2mtu=1560 vrf=main mac-address=AA:BB:CC:00:00:07 last-link-down-time=2026-09-05 00:24:34 last-link-up-time=2026-09-05 00:24:21 link-downs=17
+ 9  S comment=aw:wifi:if:guest:5g name=wifi1-guest type=wifi actual-mtu=1500 l2mtu=1560 max-l2mtu=1560 vrf=main mac-address=AA:BB:CC:00:00:09 link-downs=0
+10  S comment=aw:wifi:if:home:2g name=wifi2 default-name=wifi2 type=wifi actual-mtu=1500 l2mtu=1560 max-l2mtu=1560 vrf=main mac-address=AA:BB:CC:00:00:08 last-link-down-time=2026-09-05 00:24:21 last-link-up-time=2026-09-05 00:23:13 link-downs=6
+11  S comment=aw:wifi:if:guest:2g name=wifi2-guest type=wifi actual-mtu=1500 l2mtu=1560 max-l2mtu=1560 vrf=main mac-address=AA:BB:CC:00:00:0A link-downs=0
+12 R  comment=aw:vpn:wg name=wireguard1 type=wg mtu=1420 actual-mtu=1420 vrf=main last-link-up-time=2026-08-31 20:03:11 link-downs=0
+

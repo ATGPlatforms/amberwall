@@ -1,0 +1,32 @@
+version: "2"
+linters:
+  default: standard
+  enable: [errcheck, govet, staticcheck, unused, misspell, gocritic, revive]
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - io.WriteString
+        - (net.Conn).Close
+        - (io.ReadCloser).Close
+        - (*golang.org/x/crypto/ssh.Session).Close
+        - (*golang.org/x/crypto/ssh.Client).Close
+        - (golang.org/x/crypto/ssh.Channel).Close
+        - (*database/sql.Rows).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Tx).Rollback
+    misspell:
+      ignore-rules:
+        - routeros
+  # The web tree's node_modules is not this module's code, but "./..." cannot
+  # tell: eslint's own dependency chain brings flatted, whose npm tarball
+  # carries a Go package (node_modules/flatted/golang/pkg/flatted), and Task
+  # 9's lint standup had golangci-lint police it. Excluded by path, the way a
+  # vendored tree would be.
+  exclusions:
+    paths:
+      - web/node_modules
+formatters:
+  enable: [gofmt, goimports]

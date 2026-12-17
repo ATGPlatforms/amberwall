@@ -1,0 +1,4 @@
+[
+  {".id": "*1", "mac-address": "AA:BB:CC:DD:EE:01", "address": "192.168.88.253", "active-address": "192.168.88.253", "host-name": "ajay-laptop", "client-id": "1:aa:bb:cc:dd:ee:1", "status": "bound", "last-seen": "2m28s", "expires-after": "7m32s", "dynamic": "true", "server": "defconf"},
+  {".id": "*2", "mac-address": "AA:BB:CC:DD:EE:02", "address": "192.168.88.254", "active-address": "", "host-name": "", "client-id": "", "status": "waiting", "last-seen": "1h2m", "expires-after": "", "dynamic": "false", "server": "defconf"}
+]

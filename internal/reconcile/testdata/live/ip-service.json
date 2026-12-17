@@ -1,0 +1,6 @@
+[
+  {".id": "*1", "name": "www-ssl", "port": "443", "disabled": "false", "address": "", "certificate": "aw-rest", "comment": "", "dynamic": "false"},
+  {".id": "*2", "name": "ssh", "port": "22", "disabled": "false", "address": "192.168.88.0/24", "certificate": "none", "comment": "", "dynamic": "false"},
+  {".id": "*3", "name": "winbox", "port": "8291", "disabled": "false", "address": "192.168.88.0/24", "certificate": "none", "comment": "", "dynamic": "false"},
+  {".id": "*4", "name": "api", "port": "8728", "disabled": "true", "address": "", "certificate": "none", "comment": "", "dynamic": "false"}
+]

@@ -1,0 +1,1 @@
+ 0 A S dst-address=0.0.0.0/0 routing-table=main gateway=lte1 immediate-gw=lte1 distance=1 scope=30 target-scope=10 vrf-interface=lte1

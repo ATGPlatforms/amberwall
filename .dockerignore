@@ -1,0 +1,14 @@
+bin
+dist
+data
+scripts/chr/images
+web/node_modules
+**/data
+web/dist
+.*
+docs
+web/playwright-report
+web/test-results
+web/dev-dist
+# Agent notes are not build inputs.
+CLAUDE.md

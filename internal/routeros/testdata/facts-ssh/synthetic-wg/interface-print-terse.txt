@@ -1,0 +1,2 @@
+ 0 R  name=ether1 default-name=ether1 type=ether mac-address=AA:BB:CC:00:00:01
+ 1  S name=wg-lan default-name=wg-lan type=wg mac-address=AA:BB:CC:00:00:0A

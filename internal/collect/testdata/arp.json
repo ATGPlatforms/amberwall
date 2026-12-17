@@ -1,0 +1,4 @@
+[
+  {".id": "*2000c", "address": "192.168.88.253", "mac-address": "AA:BB:CC:DD:EE:01", "interface": "bridge", "complete": "true"},
+  {".id": "*2000d", "address": "192.168.88.77", "mac-address": "", "interface": "bridge", "complete": "false"}
+]

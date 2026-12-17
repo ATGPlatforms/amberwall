@@ -1,0 +1,1964 @@
+{
+  "Objects": [
+    {
+      "Menu": "/system/identity",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "name": "home-router"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/clock",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "time-zone-autodetect": "no",
+        "time-zone-name": "Europe/London"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/ntp/client",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "enabled": "yes",
+        "servers": "time.cloudflare.com,pool.ntp.org"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/user",
+      "Op": "add",
+      "Target": "",
+      "Key": "user:amberwall",
+      "Props": {
+        "group": "full",
+        "name": "amberwall",
+        "password": "aw-test-password"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "",
+      "Op": "raw",
+      "Target": "",
+      "Key": "",
+      "Props": null,
+      "Raw": "/user/ssh-keys remove [find user=amberwall info=amberwall]"
+    },
+    {
+      "Menu": "",
+      "Op": "raw",
+      "Target": "",
+      "Key": "",
+      "Props": null,
+      "Raw": "/user/ssh-keys import public-key-file=amberwall.pub user=amberwall"
+    },
+    {
+      "Menu": "/certificate",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "common-name": "home-router",
+        "days-valid": "3650",
+        "key-size": "2048",
+        "key-usage": "key-cert-sign,digital-signature,key-encipherment,tls-server",
+        "name": "aw-rest"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "",
+      "Op": "raw",
+      "Target": "",
+      "Key": "",
+      "Props": null,
+      "Raw": "/certificate sign aw-rest"
+    },
+    {
+      "Menu": "",
+      "Op": "raw",
+      "Target": "",
+      "Key": "",
+      "Props": null,
+      "Raw": ":delay 3s"
+    },
+    {
+      "Menu": "",
+      "Op": "raw",
+      "Target": "",
+      "Key": "",
+      "Props": null,
+      "Raw": "/certificate import file-name=aw-cacerts.pem passphrase=\"\""
+    },
+    {
+      "Menu": "/interface/list",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:list:wan",
+      "Props": {
+        "name": "WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:list:lan",
+      "Props": {
+        "name": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:list:guest",
+      "Props": {
+        "name": "GUEST"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:list:vpn",
+      "Props": {
+        "name": "VPN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:bridge",
+      "Props": {
+        "name": "bridge"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "",
+      "Op": "raw",
+      "Target": "",
+      "Key": "",
+      "Props": null,
+      "Raw": "/ip/dhcp-client remove [find interface=ether1]"
+    },
+    {
+      "Menu": "/ip/dhcp-client",
+      "Op": "add",
+      "Target": "",
+      "Key": "wan:dhcp-client",
+      "Props": {
+        "add-default-route": "yes",
+        "interface": "ether1",
+        "use-peer-dns": "no",
+        "use-peer-ntp": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list/member",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:member:wan:ether1",
+      "Props": {
+        "interface": "ether1",
+        "list": "WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list/member",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:member:lan:bridge",
+      "Props": {
+        "interface": "bridge",
+        "list": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:port:ether2",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether2",
+        "pvid": "1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:port:ether3",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether3",
+        "pvid": "1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:port:ether4",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether4",
+        "pvid": "1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:port:ether5",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether5",
+        "pvid": "1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:port:ether6",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether6",
+        "pvid": "1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:port:ether7",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether7",
+        "pvid": "1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/port",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:port:ether8",
+      "Props": {
+        "bridge": "bridge",
+        "interface": "ether8",
+        "pvid": "20"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/vlan",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:vlan",
+      "Props": {
+        "interface": "bridge",
+        "name": "vlan-guest",
+        "vlan-id": "20"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge/vlan",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:bridge-vlan",
+      "Props": {
+        "bridge": "bridge",
+        "tagged": "bridge",
+        "vlan-ids": "20"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list/member",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:member:guest:vlan-guest",
+      "Props": {
+        "interface": "vlan-guest",
+        "list": "GUEST"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/address",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:address",
+      "Props": {
+        "address": "192.168.88.1/24",
+        "interface": "bridge"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/pool",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:pool",
+      "Props": {
+        "name": "aw-pool-main",
+        "ranges": "192.168.88.100-192.168.88.254"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dhcp-server",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:dhcp",
+      "Props": {
+        "address-lists": "aw-net-main",
+        "address-pool": "aw-pool-main",
+        "interface": "bridge",
+        "lease-time": "1d",
+        "name": "aw-dhcp-main"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dhcp-server/network",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:main:dhcp-net",
+      "Props": {
+        "address": "192.168.88.0/24",
+        "dns-server": "192.168.88.1",
+        "gateway": "192.168.88.1",
+        "ntp-server": "192.168.88.1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/address",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:address",
+      "Props": {
+        "address": "192.168.20.1/24",
+        "interface": "vlan-guest"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/pool",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:pool",
+      "Props": {
+        "name": "aw-pool-guest",
+        "ranges": "192.168.20.100-192.168.20.254"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dhcp-server",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:dhcp",
+      "Props": {
+        "address-lists": "aw-net-guest",
+        "address-pool": "aw-pool-guest",
+        "interface": "vlan-guest",
+        "lease-time": "4h",
+        "name": "aw-dhcp-guest"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dhcp-server/network",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:guest:dhcp-net",
+      "Props": {
+        "address": "192.168.20.0/24",
+        "dns-server": "192.168.20.1",
+        "gateway": "192.168.20.1",
+        "ntp-server": "192.168.20.1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dhcp-server/lease",
+      "Op": "add",
+      "Target": "",
+      "Key": "dev:kids-ipad:lease",
+      "Props": {
+        "address": "192.168.88.50",
+        "address-lists": "",
+        "mac-address": "AA:BB:CC:DD:EE:FF",
+        "server": "aw-dhcp-main"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dhcp-server/lease",
+      "Op": "add",
+      "Target": "",
+      "Key": "dev:old-tv:lease",
+      "Props": {
+        "address": "192.168.88.51",
+        "address-lists": "",
+        "mac-address": "AA:BB:CC:DD:EE:01",
+        "server": "aw-dhcp-main"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/settings",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "disable-ipv6": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/dhcp-client",
+      "Op": "add",
+      "Target": "",
+      "Key": "wan:dhcpv6-client",
+      "Props": {
+        "add-default-route": "yes",
+        "interface": "ether1",
+        "request": "address",
+        "use-peer-dns": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/forwarders",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:forwarder:upstream",
+      "Props": {
+        "dns-servers": "9.9.9.9",
+        "name": "aw-upstream"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "address-list-extra-time": "1d",
+        "allow-remote-requests": "yes",
+        "cache-size": "2048",
+        "servers": "9.9.9.9"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/adlist",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:adlist:hagezi-pro",
+      "Props": {
+        "ssl-verify": "yes",
+        "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/main/hosts/pro.txt"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:local:nas.home",
+      "Props": {
+        "address": "192.168.88.10",
+        "name": "nas.home"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:google",
+      "Props": {
+        "cname": "forcesafesearch.google.com",
+        "name": "www.google.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:youtube-1",
+      "Props": {
+        "cname": "restrictmoderate.youtube.com",
+        "name": "www.youtube.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:youtube-2",
+      "Props": {
+        "cname": "restrictmoderate.youtube.com",
+        "name": "m.youtube.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:youtube-3",
+      "Props": {
+        "cname": "restrictmoderate.youtube.com",
+        "name": "youtubei.googleapis.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:youtube-4",
+      "Props": {
+        "cname": "restrictmoderate.youtube.com",
+        "name": "youtube.googleapis.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:youtube-5",
+      "Props": {
+        "cname": "restrictmoderate.youtube.com",
+        "name": "www.youtube-nocookie.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:bing",
+      "Props": {
+        "cname": "strict.bing.com",
+        "name": "www.bing.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:safesearch:ddg",
+      "Props": {
+        "cname": "safe.duckduckgo.com",
+        "name": "duckduckgo.com",
+        "type": "CNAME"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:relay:mask.icloud.com",
+      "Props": {
+        "match-subdomain": "yes",
+        "name": "mask.icloud.com",
+        "type": "NXDOMAIN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:relay:mask-h2.icloud.com",
+      "Props": {
+        "match-subdomain": "yes",
+        "name": "mask-h2.icloud.com",
+        "type": "NXDOMAIN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:block:example.com",
+      "Props": {
+        "name": "example.com",
+        "type": "NXDOMAIN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:block:m5b-subdomains.example",
+      "Props": {
+        "name": "m5b-subdomains.example",
+        "type": "NXDOMAIN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:allow:needed.example.net",
+      "Props": {
+        "forward-to": "aw-upstream",
+        "name": "needed.example.net",
+        "type": "FWD"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "dns:allow:m5b-allowed.example",
+      "Props": {
+        "forward-to": "aw-upstream",
+        "name": "m5b-allowed.example",
+        "type": "FWD"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:mgmt:host",
+      "Props": {
+        "address": "192.168.88.10",
+        "list": "aw-mgmt"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "dev:kids-ipad:member",
+      "Props": {
+        "address": "192.168.88.50",
+        "list": "aw-dev-kids-ipad"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "dev:kids-ipad:group",
+      "Props": {
+        "address": "192.168.88.50",
+        "list": "aw-grp-kids"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "dev:old-tv:member",
+      "Props": {
+        "address": "192.168.88.51",
+        "list": "aw-dev-old-tv"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-src:feodo",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "in-interface-list": "WAN",
+        "src-address-list": "aw-threat-feodo"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-dst:feodo",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "dst-address-list": "aw-threat-feodo",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-src:spamhaus-drop",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "in-interface-list": "WAN",
+        "src-address-list": "aw-threat-spamhaus-drop"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-dst:spamhaus-drop",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "dst-address-list": "aw-threat-spamhaus-drop",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-src:dshield",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "in-interface-list": "WAN",
+        "src-address-list": "aw-threat-dshield"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-dst:dshield",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "dst-address-list": "aw-threat-dshield",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-src:firehol-level1",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "in-interface-list": "WAN",
+        "src-address-list": "aw-threat-firehol-level1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/raw",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:raw:threat-dst:firehol-level1",
+      "Props": {
+        "action": "drop",
+        "chain": "prerouting",
+        "dst-address-list": "aw-threat-firehol-level1",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:mgmt",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "in-interface-list": "LAN",
+        "src-address-list": "aw-mgmt"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:established",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "connection-state": "established,related,untracked"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:invalid",
+      "Props": {
+        "action": "drop",
+        "chain": "input",
+        "connection-state": "invalid"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:icmp",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "protocol": "icmp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:lan",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "in-interface-list": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:vpn",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "in-interface-list": "VPN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:guest-udp",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "53,67,123",
+        "in-interface-list": "GUEST",
+        "protocol": "udp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:guest-tcp",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "53",
+        "in-interface-list": "GUEST",
+        "protocol": "tcp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:wireguard",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "13231",
+        "in-interface-list": "WAN",
+        "protocol": "udp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:in:drop",
+      "Props": {
+        "action": "drop",
+        "chain": "input"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "pause:old-tv",
+      "Props": {
+        "action": "reject",
+        "chain": "forward",
+        "reject-with": "icmp-network-unreachable",
+        "src-mac-address": "AA:BB:CC:DD:EE:01"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:fasttrack",
+      "Props": {
+        "action": "fasttrack-connection",
+        "chain": "forward",
+        "connection-mark": "no-mark",
+        "connection-state": "established,related"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:established",
+      "Props": {
+        "action": "accept",
+        "chain": "forward",
+        "connection-state": "established,related,untracked"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:invalid",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "connection-state": "invalid"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:wan-nodstnat",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "connection-nat-state": "!dstnat",
+        "in-interface-list": "WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:psd",
+      "Props": {
+        "action": "add-src-to-address-list",
+        "address-list": "aw-portscan",
+        "address-list-timeout": "1d",
+        "chain": "forward",
+        "in-interface-list": "!WAN",
+        "log": "yes",
+        "log-prefix": "aw-portscan:",
+        "protocol": "tcp",
+        "psd": "21,3s,3,1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:block-dot",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "dst-port": "853",
+        "in-interface-list": "!WAN",
+        "protocol": "tcp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:block-doh",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "dst-address-list": "aw-doh-resolvers",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:no-tiktok-kids:dns",
+      "Props": {
+        "address-list": "aw-dom-no-tiktok-kids",
+        "forward-to": "aw-upstream",
+        "match-subdomain": "yes",
+        "name": "tiktok.com",
+        "type": "FWD"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:no-tiktok-kids",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "disabled": "no",
+        "dst-address-list": "aw-dom-no-tiktok-kids",
+        "src-address-list": "aw-grp-kids"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:no-telnet",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "disabled": "no",
+        "dst-port": "23",
+        "in-interface-list": "!WAN",
+        "protocol": "tcp",
+        "time": "9h-17h,mon,tue,wed,thu,fri"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:m5b-time",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "disabled": "no",
+        "dst-port": "8443",
+        "in-interface-list": "!WAN",
+        "protocol": "tcp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:m5b-port",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "disabled": "no",
+        "dst-address": "198.51.100.0/24",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:m5b-domain",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "disabled": "no",
+        "dst-address": "203.0.113.0/24",
+        "src-address-list": "aw-grp-kids"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:m5b-scope",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "disabled": "no",
+        "dst-address": "192.0.2.0/24",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/dns/static",
+      "Op": "add",
+      "Target": "",
+      "Key": "rule:m5b-everyone:dns",
+      "Props": {
+        "name": "m5b-everyone.example",
+        "type": "NXDOMAIN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:fwd:guest-isolation",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "in-interface-list": "GUEST",
+        "out-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/nat",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:nat:masquerade",
+      "Props": {
+        "action": "masquerade",
+        "chain": "srcnat",
+        "ipsec-policy": "out,none",
+        "out-interface-list": "WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/nat",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:nat:dns-udp",
+      "Props": {
+        "action": "redirect",
+        "chain": "dstnat",
+        "dst-address-type": "!local",
+        "dst-port": "53",
+        "in-interface-list": "!WAN",
+        "protocol": "udp",
+        "to-ports": "53"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/nat",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw:nat:dns-tcp",
+      "Props": {
+        "action": "redirect",
+        "chain": "dstnat",
+        "dst-address-type": "!local",
+        "dst-port": "53",
+        "in-interface-list": "!WAN",
+        "protocol": "tcp",
+        "to-ports": "53"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/kid-control",
+      "Op": "add",
+      "Target": "",
+      "Key": "kc:kids-ipad",
+      "Props": {
+        "fri": "7h-20h",
+        "mon": "7h-20h",
+        "name": "aw-kc-kids-ipad",
+        "sat": "8h-21h",
+        "sun": "8h-21h",
+        "thu": "7h-20h",
+        "tue": "7h-20h",
+        "wed": "7h-20h"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/kid-control/device",
+      "Op": "add",
+      "Target": "",
+      "Key": "kc:dev:kids-ipad",
+      "Props": {
+        "mac-address": "AA:BB:CC:DD:EE:FF",
+        "name": "kids-ipad",
+        "user": "aw-kc-kids-ipad"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:1",
+      "Props": {
+        "address": "::/128",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:2",
+      "Props": {
+        "address": "::1/128",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:3",
+      "Props": {
+        "address": "fec0::/10",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:4",
+      "Props": {
+        "address": "::ffff:0.0.0.0/96",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:5",
+      "Props": {
+        "address": "::/96",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:6",
+      "Props": {
+        "address": "100::/64",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:7",
+      "Props": {
+        "address": "2001:db8::/32",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:8",
+      "Props": {
+        "address": "2001:10::/28",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:bad:9",
+      "Props": {
+        "address": "3ffe::/16",
+        "list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:established",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "connection-state": "established,related,untracked"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:invalid",
+      "Props": {
+        "action": "drop",
+        "chain": "input",
+        "connection-state": "invalid"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:icmpv6",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "protocol": "icmpv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:traceroute",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "33434-33534",
+        "protocol": "udp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:dhcpv6",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "546",
+        "protocol": "udp",
+        "src-address": "fe80::/10"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:lan",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "in-interface-list": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:guest-dns-udp",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "53",
+        "in-interface-list": "GUEST",
+        "protocol": "udp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:guest-dns-tcp",
+      "Props": {
+        "action": "accept",
+        "chain": "input",
+        "dst-port": "53",
+        "in-interface-list": "GUEST",
+        "protocol": "tcp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:in:drop",
+      "Props": {
+        "action": "drop",
+        "chain": "input"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:established",
+      "Props": {
+        "action": "accept",
+        "chain": "forward",
+        "connection-state": "established,related,untracked"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:invalid",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "connection-state": "invalid"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:bad-src",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "src-address-list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:bad-dst",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "dst-address-list": "aw-bad-ipv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:block-dot",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "dst-port": "853",
+        "in-interface-list": "!WAN",
+        "protocol": "tcp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:block-doh",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "dst-address-list": "aw-doh-resolvers",
+        "in-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:bad-hop",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "hop-limit": "equal:1",
+        "protocol": "icmpv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:icmpv6",
+      "Props": {
+        "action": "accept",
+        "chain": "forward",
+        "protocol": "icmpv6"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:traceroute",
+      "Props": {
+        "action": "accept",
+        "chain": "forward",
+        "dst-port": "33434-33534",
+        "protocol": "udp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:guest-isolation",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "in-interface-list": "GUEST",
+        "out-interface-list": "!WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ipv6/firewall/filter",
+      "Op": "add",
+      "Target": "",
+      "Key": "fw6:fwd:wan-drop",
+      "Props": {
+        "action": "drop",
+        "chain": "forward",
+        "in-interface-list": "WAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/wireguard",
+      "Op": "add",
+      "Target": "",
+      "Key": "vpn:wg",
+      "Props": {
+        "listen-port": "13231",
+        "name": "wireguard1",
+        "private-key": "dGVzdC1vbmx5LTMyLWJ5dGUtcGxhY2Vob2xkZXIteHg="
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/list/member",
+      "Op": "add",
+      "Target": "",
+      "Key": "net:member:vpn:wireguard1",
+      "Props": {
+        "interface": "wireguard1",
+        "list": "VPN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/address",
+      "Op": "add",
+      "Target": "",
+      "Key": "vpn:address",
+      "Props": {
+        "address": "10.44.0.1/24",
+        "interface": "wireguard1"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/firewall/address-list",
+      "Op": "add",
+      "Target": "",
+      "Key": "vpn:clients",
+      "Props": {
+        "address": "10.44.0.0/24",
+        "list": "aw-vpn-clients"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/wireguard/peers",
+      "Op": "add",
+      "Target": "",
+      "Key": "vpn:peer:ajay-phone",
+      "Props": {
+        "allowed-address": "10.44.0.2/32",
+        "interface": "wireguard1",
+        "name": "ajay-phone",
+        "public-key": "pPeerPublicKeyBase64ForTestsOnly00000000000="
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/cloud",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "ddns-enabled": "yes",
+        "update-time": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/interface/bridge",
+      "Op": "set",
+      "Target": "bridge",
+      "Key": "",
+      "Props": {
+        "vlan-filtering": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "telnet",
+      "Key": "",
+      "Props": {
+        "disabled": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "ftp",
+      "Key": "",
+      "Props": {
+        "disabled": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "www",
+      "Key": "",
+      "Props": {
+        "disabled": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "api",
+      "Key": "",
+      "Props": {
+        "disabled": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "api-ssl",
+      "Key": "",
+      "Props": {
+        "disabled": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "reverse-proxy",
+      "Key": "",
+      "Props": {
+        "disabled": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "ssh",
+      "Key": "",
+      "Props": {
+        "address": "192.168.88.0/24",
+        "disabled": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "winbox",
+      "Key": "",
+      "Props": {
+        "address": "192.168.88.0/24",
+        "disabled": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/service",
+      "Op": "set",
+      "Target": "www-ssl",
+      "Key": "",
+      "Props": {
+        "address": "192.168.88.0/24",
+        "certificate": "aw-rest",
+        "disabled": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/ssh",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "strong-crypto": "yes"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/tool/mac-server",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "allowed-interface-list": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/tool/mac-server/mac-winbox",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "allowed-interface-list": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/neighbor/discovery-settings",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "discover-interface-list": "LAN"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/tool/bandwidth-server",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "enabled": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/ip/upnp",
+      "Op": "set",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "enabled": "no"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging/action",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "name": "awremote",
+        "remote": "192.168.88.10",
+        "remote-log-format": "syslog",
+        "remote-port": "514",
+        "src-address": "192.168.88.1",
+        "syslog-facility": "daemon",
+        "target": "remote"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "firewall"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "dhcp"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "wireless"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "system"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "account"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "critical"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "error"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "warning"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/system/logging",
+      "Op": "add",
+      "Target": "",
+      "Key": "",
+      "Props": {
+        "action": "awremote",
+        "topics": "dns,!packet"
+      },
+      "Raw": ""
+    },
+    {
+      "Menu": "/user",
+      "Op": "set",
+      "Target": "admin",
+      "Key": "",
+      "Props": {
+        "disabled": "yes",
+        "password": "admin-test-password"
+      },
+      "Raw": ""
+    }
+  ]
+}

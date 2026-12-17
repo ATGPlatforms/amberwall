@@ -1,0 +1,2 @@
+0 D address=10.0.2.15/24 network=10.0.2.0 interface=ether1 actual-interface=ether1 vrf=main
+

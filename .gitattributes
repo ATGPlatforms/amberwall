@@ -1,0 +1,11 @@
+# Line endings, once and for the whole tree (V-c1): text files
+# checkout LF on every platform, so the byte-level guards (icon.svg sha256,
+# the renderer goldens) hold on any clone. The binary types the repo holds
+# are marked so git never normalises them, and the router captures under
+# testdata keep the bytes they were captured with, CRLF included.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.woff2 binary
+internal/routeros/testdata/** -text
+internal/feeds/testdata/** -text

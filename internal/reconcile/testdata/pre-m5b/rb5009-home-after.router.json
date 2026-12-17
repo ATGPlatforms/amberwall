@@ -1,0 +1,1111 @@
+{
+  "interface/bridge": [
+    {
+      ".id": "*x1",
+      "comment": "aw:net:bridge",
+      "name": "bridge",
+      "vlan-filtering": "yes"
+    }
+  ],
+  "interface/bridge/port": [
+    {
+      ".id": "*x1",
+      "bridge": "bridge",
+      "comment": "aw:net:main:port:ether2",
+      "interface": "ether2",
+      "pvid": "1"
+    },
+    {
+      ".id": "*x2",
+      "bridge": "bridge",
+      "comment": "aw:net:main:port:ether3",
+      "interface": "ether3",
+      "pvid": "1"
+    },
+    {
+      ".id": "*x3",
+      "bridge": "bridge",
+      "comment": "aw:net:main:port:ether4",
+      "interface": "ether4",
+      "pvid": "1"
+    },
+    {
+      ".id": "*x4",
+      "bridge": "bridge",
+      "comment": "aw:net:main:port:ether5",
+      "interface": "ether5",
+      "pvid": "1"
+    },
+    {
+      ".id": "*x5",
+      "bridge": "bridge",
+      "comment": "aw:net:main:port:ether6",
+      "interface": "ether6",
+      "pvid": "1"
+    },
+    {
+      ".id": "*x6",
+      "bridge": "bridge",
+      "comment": "aw:net:main:port:ether7",
+      "interface": "ether7",
+      "pvid": "1"
+    },
+    {
+      ".id": "*x7",
+      "bridge": "bridge",
+      "comment": "aw:net:guest:port:ether8",
+      "interface": "ether8",
+      "pvid": "20"
+    }
+  ],
+  "interface/bridge/vlan": [
+    {
+      ".id": "*x1",
+      "bridge": "bridge",
+      "comment": "aw:net:guest:bridge-vlan",
+      "tagged": "bridge",
+      "vlan-ids": "20"
+    }
+  ],
+  "interface/list": [
+    {
+      ".id": "*x1",
+      "comment": "aw:net:list:wan",
+      "name": "WAN"
+    },
+    {
+      ".id": "*x2",
+      "comment": "aw:net:list:lan",
+      "name": "LAN"
+    },
+    {
+      ".id": "*x3",
+      "comment": "aw:net:list:guest",
+      "name": "GUEST"
+    },
+    {
+      ".id": "*x4",
+      "comment": "aw:net:list:vpn",
+      "name": "VPN"
+    }
+  ],
+  "interface/list/member": [
+    {
+      ".id": "*x1",
+      "comment": "aw:net:member:wan:ether1",
+      "interface": "ether1",
+      "list": "WAN"
+    },
+    {
+      ".id": "*x2",
+      "comment": "aw:net:member:lan:bridge",
+      "interface": "bridge",
+      "list": "LAN"
+    },
+    {
+      ".id": "*x3",
+      "comment": "aw:net:member:guest:vlan-guest",
+      "interface": "vlan-guest",
+      "list": "GUEST"
+    },
+    {
+      ".id": "*x4",
+      "comment": "aw:net:member:vpn:wireguard1",
+      "interface": "wireguard1",
+      "list": "VPN"
+    }
+  ],
+  "interface/pppoe-client": [],
+  "interface/vlan": [
+    {
+      ".id": "*x1",
+      "comment": "aw:net:guest:vlan",
+      "interface": "bridge",
+      "name": "vlan-guest",
+      "vlan-id": "20"
+    }
+  ],
+  "interface/wifi": [],
+  "interface/wifi/channel": [],
+  "interface/wifi/configuration": [],
+  "interface/wifi/datapath": [],
+  "interface/wifi/security": [],
+  "interface/wireguard": [
+    {
+      ".id": "*x1",
+      "comment": "aw:vpn:wg",
+      "listen-port": "13231",
+      "name": "wireguard1"
+    }
+  ],
+  "interface/wireguard/peers": [
+    {
+      ".id": "*x1",
+      "allowed-address": "10.44.0.2/32",
+      "comment": "aw:vpn:peer:ajay-phone",
+      "interface": "wireguard1",
+      "name": "ajay-phone",
+      "public-key": "pPeerPublicKeyBase64ForTestsOnly00000000000="
+    }
+  ],
+  "ip/address": [
+    {
+      ".id": "*x1",
+      "address": "192.168.88.1/24",
+      "comment": "aw:net:main:address",
+      "interface": "bridge"
+    },
+    {
+      ".id": "*x2",
+      "address": "192.168.20.1/24",
+      "comment": "aw:net:guest:address",
+      "interface": "vlan-guest"
+    },
+    {
+      ".id": "*x3",
+      "address": "10.44.0.1/24",
+      "comment": "aw:vpn:address",
+      "interface": "wireguard1"
+    }
+  ],
+  "ip/cloud": [
+    {
+      ".id": "*x1",
+      "ddns-enabled": "yes",
+      "update-time": "no"
+    }
+  ],
+  "ip/dhcp-client": [
+    {
+      ".id": "*x1",
+      "add-default-route": "yes",
+      "comment": "aw:wan:dhcp-client",
+      "interface": "ether1",
+      "use-peer-dns": "no",
+      "use-peer-ntp": "no"
+    }
+  ],
+  "ip/dhcp-server": [
+    {
+      ".id": "*x1",
+      "address-lists": "aw-net-main",
+      "address-pool": "aw-pool-main",
+      "comment": "aw:net:main:dhcp",
+      "interface": "bridge",
+      "lease-time": "1d",
+      "name": "aw-dhcp-main"
+    },
+    {
+      ".id": "*x2",
+      "address-lists": "aw-net-guest",
+      "address-pool": "aw-pool-guest",
+      "comment": "aw:net:guest:dhcp",
+      "interface": "vlan-guest",
+      "lease-time": "4h",
+      "name": "aw-dhcp-guest"
+    }
+  ],
+  "ip/dhcp-server/lease": [
+    {
+      ".id": "*x1",
+      "address": "192.168.88.50",
+      "address-lists": "",
+      "comment": "aw:dev:kids-ipad:lease",
+      "mac-address": "AA:BB:CC:DD:EE:FF",
+      "server": "aw-dhcp-main"
+    },
+    {
+      ".id": "*x2",
+      "address": "192.168.88.51",
+      "address-lists": "",
+      "comment": "aw:dev:old-tv:lease",
+      "mac-address": "AA:BB:CC:DD:EE:01",
+      "server": "aw-dhcp-main"
+    }
+  ],
+  "ip/dhcp-server/network": [
+    {
+      ".id": "*x1",
+      "address": "192.168.88.0/24",
+      "comment": "aw:net:main:dhcp-net",
+      "dns-server": "192.168.88.1",
+      "gateway": "192.168.88.1",
+      "ntp-server": "192.168.88.1"
+    },
+    {
+      ".id": "*x2",
+      "address": "192.168.20.0/24",
+      "comment": "aw:net:guest:dhcp-net",
+      "dns-server": "192.168.20.1",
+      "gateway": "192.168.20.1",
+      "ntp-server": "192.168.20.1"
+    }
+  ],
+  "ip/dns": [
+    {
+      ".id": "*x1",
+      "address-list-extra-time": "1d",
+      "allow-remote-requests": "yes",
+      "cache-size": "2048",
+      "servers": "9.9.9.9"
+    }
+  ],
+  "ip/dns/adlist": [
+    {
+      ".id": "*x1",
+      "comment": "aw:dns:adlist:hagezi-pro",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/main/hosts/pro.txt"
+    }
+  ],
+  "ip/dns/forwarders": [
+    {
+      ".id": "*x1",
+      "comment": "aw:dns:forwarder:upstream",
+      "dns-servers": "9.9.9.9",
+      "name": "aw-upstream"
+    }
+  ],
+  "ip/dns/static": [
+    {
+      ".id": "*x1",
+      "address": "192.168.88.10",
+      "comment": "aw:dns:local:nas.home",
+      "name": "nas.home"
+    },
+    {
+      ".id": "*x2",
+      "cname": "forcesafesearch.google.com",
+      "comment": "aw:dns:safesearch:google",
+      "name": "www.google.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x3",
+      "cname": "restrictmoderate.youtube.com",
+      "comment": "aw:dns:safesearch:youtube-1",
+      "name": "www.youtube.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x4",
+      "cname": "restrictmoderate.youtube.com",
+      "comment": "aw:dns:safesearch:youtube-2",
+      "name": "m.youtube.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x5",
+      "cname": "restrictmoderate.youtube.com",
+      "comment": "aw:dns:safesearch:youtube-3",
+      "name": "youtubei.googleapis.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x6",
+      "cname": "restrictmoderate.youtube.com",
+      "comment": "aw:dns:safesearch:youtube-4",
+      "name": "youtube.googleapis.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x7",
+      "cname": "restrictmoderate.youtube.com",
+      "comment": "aw:dns:safesearch:youtube-5",
+      "name": "www.youtube-nocookie.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x8",
+      "cname": "strict.bing.com",
+      "comment": "aw:dns:safesearch:bing",
+      "name": "www.bing.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x9",
+      "cname": "safe.duckduckgo.com",
+      "comment": "aw:dns:safesearch:ddg",
+      "name": "duckduckgo.com",
+      "type": "CNAME"
+    },
+    {
+      ".id": "*x10",
+      "comment": "aw:dns:relay:mask.icloud.com",
+      "match-subdomain": "yes",
+      "name": "mask.icloud.com",
+      "type": "NXDOMAIN"
+    },
+    {
+      ".id": "*x11",
+      "comment": "aw:dns:relay:mask-h2.icloud.com",
+      "match-subdomain": "yes",
+      "name": "mask-h2.icloud.com",
+      "type": "NXDOMAIN"
+    },
+    {
+      ".id": "*x12",
+      "comment": "aw:dns:block:example.com",
+      "name": "example.com",
+      "type": "NXDOMAIN"
+    },
+    {
+      ".id": "*x13",
+      "comment": "aw:dns:block:m5b-subdomains.example",
+      "name": "m5b-subdomains.example",
+      "type": "NXDOMAIN"
+    },
+    {
+      ".id": "*x14",
+      "comment": "aw:dns:allow:needed.example.net",
+      "forward-to": "aw-upstream",
+      "name": "needed.example.net",
+      "type": "FWD"
+    },
+    {
+      ".id": "*x15",
+      "comment": "aw:dns:allow:m5b-allowed.example",
+      "forward-to": "aw-upstream",
+      "name": "m5b-allowed.example",
+      "type": "FWD"
+    },
+    {
+      ".id": "*x16",
+      "address-list": "aw-dom-no-tiktok-kids",
+      "comment": "aw:rule:no-tiktok-kids:dns",
+      "forward-to": "aw-upstream",
+      "match-subdomain": "yes",
+      "name": "tiktok.com",
+      "type": "FWD"
+    },
+    {
+      ".id": "*x17",
+      "comment": "aw:rule:m5b-everyone:dns",
+      "name": "m5b-everyone.example",
+      "type": "NXDOMAIN"
+    }
+  ],
+  "ip/firewall/address-list": [
+    {
+      ".id": "*x1",
+      "address": "192.168.88.10",
+      "comment": "aw:fw:mgmt:host",
+      "list": "aw-mgmt"
+    },
+    {
+      ".id": "*x2",
+      "address": "192.168.88.50",
+      "comment": "aw:dev:kids-ipad:member",
+      "list": "aw-dev-kids-ipad"
+    },
+    {
+      ".id": "*x3",
+      "address": "192.168.88.50",
+      "comment": "aw:dev:kids-ipad:group",
+      "list": "aw-grp-kids"
+    },
+    {
+      ".id": "*x4",
+      "address": "192.168.88.51",
+      "comment": "aw:dev:old-tv:member",
+      "list": "aw-dev-old-tv"
+    },
+    {
+      ".id": "*x5",
+      "address": "10.44.0.0/24",
+      "comment": "aw:vpn:clients",
+      "list": "aw-vpn-clients"
+    }
+  ],
+  "ip/firewall/filter": [
+    {
+      ".id": "*x1",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:mgmt",
+      "in-interface-list": "LAN",
+      "src-address-list": "aw-mgmt"
+    },
+    {
+      ".id": "*x2",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:established",
+      "connection-state": "established,related,untracked"
+    },
+    {
+      ".id": "*x3",
+      "action": "drop",
+      "chain": "input",
+      "comment": "aw:fw:in:invalid",
+      "connection-state": "invalid"
+    },
+    {
+      ".id": "*x4",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:icmp",
+      "protocol": "icmp"
+    },
+    {
+      ".id": "*x5",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:lan",
+      "in-interface-list": "LAN"
+    },
+    {
+      ".id": "*x6",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:vpn",
+      "in-interface-list": "VPN"
+    },
+    {
+      ".id": "*x7",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:guest-udp",
+      "dst-port": "53,67,123",
+      "in-interface-list": "GUEST",
+      "protocol": "udp"
+    },
+    {
+      ".id": "*x8",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:guest-tcp",
+      "dst-port": "53",
+      "in-interface-list": "GUEST",
+      "protocol": "tcp"
+    },
+    {
+      ".id": "*x9",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw:in:wireguard",
+      "dst-port": "13231",
+      "in-interface-list": "WAN",
+      "protocol": "udp"
+    },
+    {
+      ".id": "*x10",
+      "action": "drop",
+      "chain": "input",
+      "comment": "aw:fw:in:drop"
+    },
+    {
+      ".id": "*x11",
+      "action": "reject",
+      "chain": "forward",
+      "comment": "aw:pause:old-tv",
+      "reject-with": "icmp-network-unreachable",
+      "src-mac-address": "AA:BB:CC:DD:EE:01"
+    },
+    {
+      ".id": "*x12",
+      "action": "fasttrack-connection",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:fasttrack",
+      "connection-mark": "no-mark",
+      "connection-state": "established,related"
+    },
+    {
+      ".id": "*x13",
+      "action": "accept",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:established",
+      "connection-state": "established,related,untracked"
+    },
+    {
+      ".id": "*x14",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:invalid",
+      "connection-state": "invalid"
+    },
+    {
+      ".id": "*x15",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:wan-nodstnat",
+      "connection-nat-state": "!dstnat",
+      "in-interface-list": "WAN"
+    },
+    {
+      ".id": "*x16",
+      "action": "add-src-to-address-list",
+      "address-list": "aw-portscan",
+      "address-list-timeout": "1d",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:psd",
+      "in-interface-list": "!WAN",
+      "log": "yes",
+      "log-prefix": "aw-portscan:",
+      "protocol": "tcp",
+      "psd": "21,3s,3,1"
+    },
+    {
+      ".id": "*x17",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:block-dot",
+      "dst-port": "853",
+      "in-interface-list": "!WAN",
+      "protocol": "tcp"
+    },
+    {
+      ".id": "*x18",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:block-doh",
+      "dst-address-list": "aw-doh-resolvers",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x19",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:rule:no-tiktok-kids",
+      "disabled": "no",
+      "dst-address-list": "aw-dom-no-tiktok-kids",
+      "src-address-list": "aw-grp-kids"
+    },
+    {
+      ".id": "*x20",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:rule:no-telnet",
+      "disabled": "no",
+      "dst-port": "23",
+      "in-interface-list": "!WAN",
+      "protocol": "tcp",
+      "time": "9h-17h,mon,tue,wed,thu,fri"
+    },
+    {
+      ".id": "*x21",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:rule:m5b-time",
+      "disabled": "no",
+      "dst-port": "8443",
+      "in-interface-list": "!WAN",
+      "protocol": "tcp"
+    },
+    {
+      ".id": "*x22",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:rule:m5b-port",
+      "disabled": "no",
+      "dst-address": "198.51.100.0/24",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x23",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:rule:m5b-domain",
+      "disabled": "no",
+      "dst-address": "203.0.113.0/24",
+      "src-address-list": "aw-grp-kids"
+    },
+    {
+      ".id": "*x24",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:rule:m5b-scope",
+      "disabled": "no",
+      "dst-address": "192.0.2.0/24",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x25",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw:fwd:guest-isolation",
+      "in-interface-list": "GUEST",
+      "out-interface-list": "!WAN"
+    }
+  ],
+  "ip/firewall/nat": [
+    {
+      ".id": "*x1",
+      "action": "masquerade",
+      "chain": "srcnat",
+      "comment": "aw:fw:nat:masquerade",
+      "ipsec-policy": "out,none",
+      "out-interface-list": "WAN"
+    },
+    {
+      ".id": "*x2",
+      "action": "redirect",
+      "chain": "dstnat",
+      "comment": "aw:fw:nat:dns-udp",
+      "dst-address-type": "!local",
+      "dst-port": "53",
+      "in-interface-list": "!WAN",
+      "protocol": "udp",
+      "to-ports": "53"
+    },
+    {
+      ".id": "*x3",
+      "action": "redirect",
+      "chain": "dstnat",
+      "comment": "aw:fw:nat:dns-tcp",
+      "dst-address-type": "!local",
+      "dst-port": "53",
+      "in-interface-list": "!WAN",
+      "protocol": "tcp",
+      "to-ports": "53"
+    }
+  ],
+  "ip/firewall/raw": [
+    {
+      ".id": "*x1",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-src:feodo",
+      "in-interface-list": "WAN",
+      "src-address-list": "aw-threat-feodo"
+    },
+    {
+      ".id": "*x2",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-dst:feodo",
+      "dst-address-list": "aw-threat-feodo",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x3",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-src:spamhaus-drop",
+      "in-interface-list": "WAN",
+      "src-address-list": "aw-threat-spamhaus-drop"
+    },
+    {
+      ".id": "*x4",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-dst:spamhaus-drop",
+      "dst-address-list": "aw-threat-spamhaus-drop",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x5",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-src:dshield",
+      "in-interface-list": "WAN",
+      "src-address-list": "aw-threat-dshield"
+    },
+    {
+      ".id": "*x6",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-dst:dshield",
+      "dst-address-list": "aw-threat-dshield",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x7",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-src:firehol-level1",
+      "in-interface-list": "WAN",
+      "src-address-list": "aw-threat-firehol-level1"
+    },
+    {
+      ".id": "*x8",
+      "action": "drop",
+      "chain": "prerouting",
+      "comment": "aw:fw:raw:threat-dst:firehol-level1",
+      "dst-address-list": "aw-threat-firehol-level1",
+      "in-interface-list": "!WAN"
+    }
+  ],
+  "ip/kid-control": [
+    {
+      ".id": "*x1",
+      "fri": "7h-20h",
+      "mon": "7h-20h",
+      "name": "aw-kc-kids-ipad",
+      "sat": "8h-21h",
+      "sun": "8h-21h",
+      "thu": "7h-20h",
+      "tue": "7h-20h",
+      "wed": "7h-20h"
+    }
+  ],
+  "ip/kid-control/device": [
+    {
+      ".id": "*x1",
+      "mac-address": "AA:BB:CC:DD:EE:FF",
+      "name": "kids-ipad",
+      "user": "aw-kc-kids-ipad"
+    }
+  ],
+  "ip/neighbor/discovery-settings": [
+    {
+      ".id": "*x1",
+      "discover-interface-list": "LAN"
+    }
+  ],
+  "ip/pool": [
+    {
+      ".id": "*x1",
+      "comment": "aw:net:main:pool",
+      "name": "aw-pool-main",
+      "ranges": "192.168.88.100-192.168.88.254"
+    },
+    {
+      ".id": "*x2",
+      "comment": "aw:net:guest:pool",
+      "name": "aw-pool-guest",
+      "ranges": "192.168.20.100-192.168.20.254"
+    }
+  ],
+  "ip/route": [],
+  "ip/service": [
+    {
+      ".id": "*x1",
+      "disabled": "yes",
+      "name": "telnet"
+    },
+    {
+      ".id": "*x2",
+      "disabled": "yes",
+      "name": "ftp"
+    },
+    {
+      ".id": "*x3",
+      "disabled": "yes",
+      "name": "www"
+    },
+    {
+      ".id": "*x4",
+      "disabled": "yes",
+      "name": "api"
+    },
+    {
+      ".id": "*x5",
+      "disabled": "yes",
+      "name": "api-ssl"
+    },
+    {
+      ".id": "*x6",
+      "disabled": "yes",
+      "name": "reverse-proxy"
+    },
+    {
+      ".id": "*x7",
+      "available-from": "192.168.88.0/24",
+      "disabled": "no",
+      "name": "ssh"
+    },
+    {
+      ".id": "*x8",
+      "available-from": "192.168.88.0/24",
+      "disabled": "no",
+      "name": "winbox"
+    },
+    {
+      ".id": "*x9",
+      "available-from": "192.168.88.0/24",
+      "certificate": "aw-rest",
+      "disabled": "no",
+      "name": "www-ssl"
+    }
+  ],
+  "ip/ssh": [
+    {
+      ".id": "*x1",
+      "strong-crypto": "yes"
+    }
+  ],
+  "ip/upnp": [
+    {
+      ".id": "*x1",
+      "enabled": "no"
+    }
+  ],
+  "ipv6/address": [],
+  "ipv6/dhcp-client": [
+    {
+      ".id": "*x1",
+      "add-default-route": "yes",
+      "comment": "aw:wan:dhcpv6-client",
+      "interface": "ether1",
+      "request": "address",
+      "use-peer-dns": "no"
+    }
+  ],
+  "ipv6/firewall/address-list": [
+    {
+      ".id": "*x1",
+      "address": "::/128",
+      "comment": "aw:fw6:bad:1",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x2",
+      "address": "::1/128",
+      "comment": "aw:fw6:bad:2",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x3",
+      "address": "fec0::/10",
+      "comment": "aw:fw6:bad:3",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x4",
+      "address": "::ffff:0.0.0.0/96",
+      "comment": "aw:fw6:bad:4",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x5",
+      "address": "::/96",
+      "comment": "aw:fw6:bad:5",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x6",
+      "address": "100::/64",
+      "comment": "aw:fw6:bad:6",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x7",
+      "address": "2001:db8::/32",
+      "comment": "aw:fw6:bad:7",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x8",
+      "address": "2001:10::/28",
+      "comment": "aw:fw6:bad:8",
+      "list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x9",
+      "address": "3ffe::/16",
+      "comment": "aw:fw6:bad:9",
+      "list": "aw-bad-ipv6"
+    }
+  ],
+  "ipv6/firewall/filter": [
+    {
+      ".id": "*x1",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:established",
+      "connection-state": "established,related,untracked"
+    },
+    {
+      ".id": "*x2",
+      "action": "drop",
+      "chain": "input",
+      "comment": "aw:fw6:in:invalid",
+      "connection-state": "invalid"
+    },
+    {
+      ".id": "*x3",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:icmpv6",
+      "protocol": "icmpv6"
+    },
+    {
+      ".id": "*x4",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:traceroute",
+      "dst-port": "33434-33534",
+      "protocol": "udp"
+    },
+    {
+      ".id": "*x5",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:dhcpv6",
+      "dst-port": "546",
+      "protocol": "udp",
+      "src-address": "fe80::/10"
+    },
+    {
+      ".id": "*x6",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:lan",
+      "in-interface-list": "LAN"
+    },
+    {
+      ".id": "*x7",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:guest-dns-udp",
+      "dst-port": "53",
+      "in-interface-list": "GUEST",
+      "protocol": "udp"
+    },
+    {
+      ".id": "*x8",
+      "action": "accept",
+      "chain": "input",
+      "comment": "aw:fw6:in:guest-dns-tcp",
+      "dst-port": "53",
+      "in-interface-list": "GUEST",
+      "protocol": "tcp"
+    },
+    {
+      ".id": "*x9",
+      "action": "drop",
+      "chain": "input",
+      "comment": "aw:fw6:in:drop"
+    },
+    {
+      ".id": "*x10",
+      "action": "accept",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:established",
+      "connection-state": "established,related,untracked"
+    },
+    {
+      ".id": "*x11",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:invalid",
+      "connection-state": "invalid"
+    },
+    {
+      ".id": "*x12",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:bad-src",
+      "src-address-list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x13",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:bad-dst",
+      "dst-address-list": "aw-bad-ipv6"
+    },
+    {
+      ".id": "*x14",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:block-dot",
+      "dst-port": "853",
+      "in-interface-list": "!WAN",
+      "protocol": "tcp"
+    },
+    {
+      ".id": "*x15",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:block-doh",
+      "dst-address-list": "aw-doh-resolvers",
+      "in-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x16",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:bad-hop",
+      "hop-limit": "equal:1",
+      "protocol": "icmpv6"
+    },
+    {
+      ".id": "*x17",
+      "action": "accept",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:icmpv6",
+      "protocol": "icmpv6"
+    },
+    {
+      ".id": "*x18",
+      "action": "accept",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:traceroute",
+      "dst-port": "33434-33534",
+      "protocol": "udp"
+    },
+    {
+      ".id": "*x19",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:guest-isolation",
+      "in-interface-list": "GUEST",
+      "out-interface-list": "!WAN"
+    },
+    {
+      ".id": "*x20",
+      "action": "drop",
+      "chain": "forward",
+      "comment": "aw:fw6:fwd:wan-drop",
+      "in-interface-list": "WAN"
+    }
+  ],
+  "ipv6/settings": [
+    {
+      ".id": "*x1",
+      "disable-ipv6": "no"
+    }
+  ],
+  "system/clock": [
+    {
+      ".id": "*x1",
+      "time-zone-autodetect": "no",
+      "time-zone-name": "Europe/London"
+    }
+  ],
+  "system/identity": [
+    {
+      ".id": "*x1",
+      "name": "home-router"
+    }
+  ],
+  "system/ntp/client": [
+    {
+      ".id": "*x1",
+      "enabled": "yes",
+      "servers": "time.cloudflare.com,pool.ntp.org"
+    }
+  ],
+  "tool/bandwidth-server": [
+    {
+      ".id": "*x1",
+      "enabled": "no"
+    }
+  ],
+  "tool/mac-server": [
+    {
+      ".id": "*x1",
+      "allowed-interface-list": "LAN"
+    }
+  ],
+  "tool/mac-server/mac-winbox": [
+    {
+      ".id": "*x1",
+      "allowed-interface-list": "LAN"
+    }
+  ],
+  "user": [
+    {
+      ".id": "*x1",
+      "comment": "aw:user:amberwall",
+      "group": "full",
+      "name": "amberwall"
+    },
+    {
+      ".id": "*x2",
+      "disabled": "yes",
+      "name": "admin"
+    }
+  ]
+}

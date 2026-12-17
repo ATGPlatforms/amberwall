@@ -1,0 +1,8 @@
+set	Change address handout 'Guests': addresses now last 8h
+		/ip/dhcp-server set aw:net:guest:dhcp lease-time=8h
+set	Change Wi-Fi password 'Home 2'
+		/interface/wifi/security set aw:wifi:sec:home passphrase=***
+set	Rename Wi-Fi network 'MyHome' to 'Home 2' on 2.4 GHz — devices on 'MyHome' will need to reconnect
+		/interface/wifi/configuration set aw:wifi:cfg:home:2g ssid=Home 2
+set	Rename Wi-Fi network 'MyHome' to 'Home 2' on 5 GHz — devices on 'MyHome' will need to reconnect
+		/interface/wifi/configuration set aw:wifi:cfg:home:5g ssid=Home 2

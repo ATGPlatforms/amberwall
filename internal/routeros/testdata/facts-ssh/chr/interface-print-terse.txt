@@ -1,0 +1,4 @@
+0 R name=ether1 default-name=ether1 type=ether mtu=1500 actual-mtu=1500 vrf=main mac-address=52:54:00:12:34:56 last-link-up-time=2026-09-05 11:45:04 link-downs=0
+1 R name=ether2 default-name=ether2 type=ether mtu=1500 actual-mtu=1500 vrf=main mac-address=52:54:00:12:34:57 last-link-up-time=2026-09-05 11:45:03 link-downs=0
+2 R name=lo type=loopback mtu=65536 actual-mtu=65536 vrf=main mac-address=00:00:00:00:00:00 last-link-up-time=2026-09-05 11:45:03 link-downs=0
+

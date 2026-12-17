@@ -1,0 +1,18 @@
+bin/
+dist/
+*.test
+.cache/
+# No trailing slash: a trailing slash matches only a real directory, and in a
+# git worktree this is usually a symlink to the one downloaded image the main
+# checkout already has — which then showed up as untracked.
+scripts/chr/images
+data/
+.claude/
+# .mcp.json is per-machine MCP server wiring (editor/agent tooling), not
+# project configuration, and this repo is intended to be open-sourced.
+.mcp.json
+web/node_modules/
+web/playwright-report/
+web/test-results/
+web/dev-dist/
+web/tsconfig.tsbuildinfo

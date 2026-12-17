@@ -1,0 +1,3 @@
+[
+  {"architecture-name": "arm64", "board-name": "hAP ax^3", "cpu-count": "4", "cpu-load": "7", "free-hdd-space": "95977472", "free-memory": "704045056", "total-memory": "1073741824", "uptime": "41m20s", "version": "7.24.1 (stable)"}
+]

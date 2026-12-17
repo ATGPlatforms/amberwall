@@ -1,0 +1,32 @@
+# Title: HaGeZi's Multi LIGHT - basic protection
+# Description: Hand brush edition. Cleans up the internet and protects your privacy without going overboard. Blocks ads, trackers, metrics, telemetry, and some badware. Basically a size-optimized version of Multi NORMAL, built only from domains that appear on Top 1M/10M lists.
+# Note: This version shouldn't cause any real restrictions. Great if there's no admin around to unblock stuff for you, or if your ad blocker chokes on big lists.
+# Homepage: https://github.com/hagezi/dns-blocklists-legacy
+# License: https://github.com/hagezi/dns-blocklists-legacy/blob/main/LICENSE
+# Disclaimer: https://github.com/hagezi/dns-blocklists-legacy/blob/main/README.md#disclaimer
+# Expires: 8 hours
+# Last modified: 07 Sep 2026 08:09 UTC
+# Version: 2026.0907.0809.33
+# Syntax: Hosts (including possible subdomains)
+# Number of entries: 79491
+#
+0.0.0.0 0-0-0checkmate.com
+0.0.0.0 0.0-02.net
+0.0.0.0 000.pe
+0.0.0.0 backlink.000.pe
+0.0.0.0 herobet88.000.pe
+0.0.0.0 lexnin.000.pe
+0.0.0.0 maximusrockfm.000.pe
+0.0.0.0 milashka.000.pe
+0.0.0.0 000nethost.com
+0.0.0.0 000space.com
+0.0.0.0 dzorc.000space.com
+0.0.0.0 freeanywaresolutions.000space.com
+0.0.0.0 picsynth.000space.com
+0.0.0.0 sfbikes.000space.com
+0.0.0.0 000webhost.com
+0.0.0.0 es.000webhost.com
+0.0.0.0 fi.000webhost.com
+0.0.0.0 gr.000webhost.com
+0.0.0.0 hu.000webhost.com
+0.0.0.0 it.000webhost.com

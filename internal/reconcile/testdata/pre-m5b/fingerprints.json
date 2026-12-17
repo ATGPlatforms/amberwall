@@ -1,0 +1,1261 @@
+[
+  {
+    "menu": "/interface/bridge",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "name": "hand-a",
+      "vlan-filtering": "true"
+    },
+    "fingerprint": "477aa1eb0b85482291462a565bebd0bf6d300d983319e541ab421e7b58106923"
+  },
+  {
+    "menu": "/interface/bridge",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/bridge",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "name": "hand-a",
+      "vlan-filtering": "true"
+    },
+    "fingerprint": "477aa1eb0b85482291462a565bebd0bf6d300d983319e541ab421e7b58106923"
+  },
+  {
+    "menu": "/interface/bridge/port",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "bridge": "hand-bridge",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "pvid": "hand-pvid"
+    },
+    "fingerprint": "b57df36cce8ecd44c3bc8be421c1d840a3ee82fadbe0904af78c6965e9161e2c"
+  },
+  {
+    "menu": "/interface/bridge/port",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/interface/bridge/port",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "bridge": "hand-bridge",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "pvid": "hand-pvid"
+    },
+    "fingerprint": "b57df36cce8ecd44c3bc8be421c1d840a3ee82fadbe0904af78c6965e9161e2c"
+  },
+  {
+    "menu": "/interface/vlan",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "name": "hand-a",
+      "vlan-id": "hand-vlan-id"
+    },
+    "fingerprint": "469cead5f978be46dceb2a3e749c176952d40ffd1c11f92bd394db5a6fe0cbc4"
+  },
+  {
+    "menu": "/interface/vlan",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/vlan",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "name": "hand-a",
+      "vlan-id": "hand-vlan-id"
+    },
+    "fingerprint": "469cead5f978be46dceb2a3e749c176952d40ffd1c11f92bd394db5a6fe0cbc4"
+  },
+  {
+    "menu": "/interface/bridge/vlan",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "bridge": "hand-bridge",
+      "comment": "made by hand",
+      "disabled": "false",
+      "tagged": "hand-tagged",
+      "vlan-ids": "hand-vlan-ids"
+    },
+    "fingerprint": "c0f29ff75ab6b61a22d6aff2fab6422f3d87e8e7cf1135d364f42101bb1d5ddd"
+  },
+  {
+    "menu": "/interface/bridge/vlan",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/interface/bridge/vlan",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "bridge": "hand-bridge",
+      "comment": "made by hand",
+      "disabled": "true",
+      "tagged": "hand-tagged",
+      "vlan-ids": "hand-vlan-ids"
+    },
+    "fingerprint": "c0f29ff75ab6b61a22d6aff2fab6422f3d87e8e7cf1135d364f42101bb1d5ddd"
+  },
+  {
+    "menu": "/interface/pppoe-client",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "add-default-route": "true",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "name": "hand-a",
+      "password": "hand-password",
+      "use-peer-dns": "true",
+      "user": "hand-user"
+    },
+    "fingerprint": "8c2596afd86a4b1402c29208520abf7a55cb813750cc742eae15e79930117b50"
+  },
+  {
+    "menu": "/interface/pppoe-client",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/pppoe-client",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "add-default-route": "true",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "name": "hand-a",
+      "password": "hand-password",
+      "use-peer-dns": "true",
+      "user": "hand-user"
+    },
+    "fingerprint": "f9e10adddd66b34f6b7af805a592866217fc207e072ef35708c6e757794f12a1"
+  },
+  {
+    "menu": "/interface/wireguard",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "listen-port": "hand-listen-port",
+      "name": "hand-a",
+      "private-key": "hand-private-key"
+    },
+    "fingerprint": "78445914267404b73905960eca0be4d1f370790327a2e431a6621f6433548d3b"
+  },
+  {
+    "menu": "/interface/wireguard",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/wireguard",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "listen-port": "hand-listen-port",
+      "name": "hand-a",
+      "private-key": "hand-private-key"
+    },
+    "fingerprint": "93e9768af3dc22c9122b7226327caf0ffa22552d1a58bb60c7781bbf1614cdc3"
+  },
+  {
+    "menu": "/interface/wireguard/peers",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "allowed-address": "hand-allowed-address",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "name": "hand-a",
+      "preshared-key": "hand-preshared-key",
+      "public-key": "hand-public-key"
+    },
+    "fingerprint": "ffdaa8cc6f0e04604c57b6943499ff598fc8ed9702916ba0c22bf352ff6e63f9"
+  },
+  {
+    "menu": "/interface/wireguard/peers",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/wireguard/peers",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "allowed-address": "hand-allowed-address",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "name": "hand-a",
+      "preshared-key": "hand-preshared-key",
+      "public-key": "hand-public-key"
+    },
+    "fingerprint": "0b30dd3a24bde6779cfa28f84b836eb261ddb695b557f1681aa533fef332fdfc"
+  },
+  {
+    "menu": "/interface/list/member",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "list": "hand-list"
+    },
+    "fingerprint": "8cd4810849521d7447a4ae849cc39b2c54cb5749032ebf7881781f1a93442573"
+  },
+  {
+    "menu": "/interface/list/member",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/interface/list/member",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "list": "hand-list"
+    },
+    "fingerprint": "8cd4810849521d7447a4ae849cc39b2c54cb5749032ebf7881781f1a93442573"
+  },
+  {
+    "menu": "/ip/dhcp-client",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "add-default-route": "true",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "use-peer-dns": "true",
+      "use-peer-ntp": "true"
+    },
+    "fingerprint": "cb05d9afe65a44a7b55cac51f54013479171382ea0364e1483b1bc8b487cffe2"
+  },
+  {
+    "menu": "/ip/dhcp-client",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/dhcp-client",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "add-default-route": "true",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "use-peer-dns": "true",
+      "use-peer-ntp": "true"
+    },
+    "fingerprint": "319bb601ac54bb19be4f99d62819817e58c60ed74d6cf1aa33fdf8e817198080"
+  },
+  {
+    "menu": "/ip/address",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface"
+    },
+    "fingerprint": "dc9c625fe6c9214949b37fa41a5877f8474c6a75429f895e3eb68f5f285d56fe"
+  },
+  {
+    "menu": "/ip/address",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/address",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface"
+    },
+    "fingerprint": "3e2bdd8a55c66a83f7e7cb9619e6fba743c5cfc521fa444a76e3202e587aef5e"
+  },
+  {
+    "menu": "/ip/route",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "dst-address": "hand-dst-address",
+      "gateway": "hand-gateway"
+    },
+    "fingerprint": "0b90882933845c53bf1cdbdbdb37ead1186cea25e0658c61e27aad3d1c252550"
+  },
+  {
+    "menu": "/ip/route",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/route",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "dst-address": "hand-dst-address",
+      "gateway": "hand-gateway"
+    },
+    "fingerprint": "ddc6c00a3e7cb79a6bf1a8af43b5a4d43eab8676d1a191c9852c83be898670f7"
+  },
+  {
+    "menu": "/ipv6/dhcp-client",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "add-default-route": "true",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "pool-name": "hand-pool-name",
+      "request": "hand-request",
+      "use-peer-dns": "true"
+    },
+    "fingerprint": "216bf7d5cf7a020894143dcb7b908bb8a7bdc2ead4af3aa5cc2c17fdb83a5941"
+  },
+  {
+    "menu": "/ipv6/dhcp-client",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ipv6/dhcp-client",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "add-default-route": "true",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "pool-name": "hand-pool-name",
+      "request": "hand-request",
+      "use-peer-dns": "true"
+    },
+    "fingerprint": "ca64807ece645efab0389116820ae8d0c9a36981324b9030b9ab3c6094a73656"
+  },
+  {
+    "menu": "/ipv6/address",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "advertise": "true",
+      "comment": "made by hand",
+      "disabled": "false",
+      "from-pool": "hand-from-pool",
+      "interface": "hand-interface"
+    },
+    "fingerprint": "936c1ecacbc2c1f23318c7745761d02c54b21054f212c7d2bd0842a04b4ef55e"
+  },
+  {
+    "menu": "/ipv6/address",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ipv6/address",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "advertise": "true",
+      "comment": "made by hand",
+      "disabled": "true",
+      "from-pool": "hand-from-pool",
+      "interface": "hand-interface"
+    },
+    "fingerprint": "fdf6ddea1c14f793e2dd446b9ba5e0f76942e7edfa535ed9237a87e977c54ec2"
+  },
+  {
+    "menu": "/ip/pool",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "name": "hand-a",
+      "ranges": "hand-ranges"
+    },
+    "fingerprint": "4196b616d9ab2b6b8e864b0386b558075da039539366c81031dccf866c05bbef"
+  },
+  {
+    "menu": "/ip/pool",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/ip/pool",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "name": "hand-a",
+      "ranges": "hand-ranges"
+    },
+    "fingerprint": "4196b616d9ab2b6b8e864b0386b558075da039539366c81031dccf866c05bbef"
+  },
+  {
+    "menu": "/ip/dhcp-server",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address-lists": "hand-address-lists",
+      "address-pool": "hand-address-pool",
+      "comment": "made by hand",
+      "disabled": "false",
+      "interface": "hand-interface",
+      "lease-time": "hand-lease-time",
+      "name": "hand-a"
+    },
+    "fingerprint": "50ad6e28e72ece5145315b041199d70f326f25395abf2a18337acd7db88efae3"
+  },
+  {
+    "menu": "/ip/dhcp-server",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/ip/dhcp-server",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address-lists": "hand-address-lists",
+      "address-pool": "hand-address-pool",
+      "comment": "made by hand",
+      "disabled": "true",
+      "interface": "hand-interface",
+      "lease-time": "hand-lease-time",
+      "name": "hand-a"
+    },
+    "fingerprint": "2638e889cc762347105694de8b4d35821f7c2cbb8bd24cef6c987036230a7566"
+  },
+  {
+    "menu": "/ip/dhcp-server/network",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "false",
+      "dns-server": "hand-dns-server",
+      "gateway": "hand-gateway",
+      "ntp-server": "hand-ntp-server"
+    },
+    "fingerprint": "362d1297642800ba19cc4fb136f463a86207955d53817d47b763f72c5f2d86ee"
+  },
+  {
+    "menu": "/ip/dhcp-server/network",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/dhcp-server/network",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "true",
+      "dns-server": "hand-dns-server",
+      "gateway": "hand-gateway",
+      "ntp-server": "hand-ntp-server"
+    },
+    "fingerprint": "362d1297642800ba19cc4fb136f463a86207955d53817d47b763f72c5f2d86ee"
+  },
+  {
+    "menu": "/ip/dhcp-server/lease",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "address-lists": "hand-address-lists",
+      "comment": "made by hand",
+      "disabled": "false",
+      "mac-address": "hand-mac-address",
+      "server": "hand-server"
+    },
+    "fingerprint": "8609eb5d6f8cdf1bb6baaf616e80ec0c9bab50d554fb733be2d246a537c778d8"
+  },
+  {
+    "menu": "/ip/dhcp-server/lease",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/dhcp-server/lease",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "address-lists": "hand-address-lists",
+      "comment": "made by hand",
+      "disabled": "true",
+      "mac-address": "hand-mac-address",
+      "server": "hand-server"
+    },
+    "fingerprint": "38014e92400b6869e29702ee1de4359523f8c77d6ac2bf51e4b002320870dd2b"
+  },
+  {
+    "menu": "/ip/dns/forwarders",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "dns-servers": "hand-dns-servers",
+      "doh-servers": "hand-doh-servers",
+      "name": "hand-a",
+      "verify-doh-cert": "hand-verify-doh-cert"
+    },
+    "fingerprint": "27d845e3e8f895b0f21e6660655b7ae21e14ab253288ed16e1f0c3aa06525411"
+  },
+  {
+    "menu": "/ip/dns/forwarders",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/ip/dns/forwarders",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "dns-servers": "hand-dns-servers",
+      "doh-servers": "hand-doh-servers",
+      "name": "hand-a",
+      "verify-doh-cert": "hand-verify-doh-cert"
+    },
+    "fingerprint": "27d845e3e8f895b0f21e6660655b7ae21e14ab253288ed16e1f0c3aa06525411"
+  },
+  {
+    "menu": "/ip/dns/adlist",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "comment": "made by hand",
+      "disabled": "false",
+      "ssl-verify": "hand-ssl-verify",
+      "url": "hand-url"
+    },
+    "fingerprint": "29e0406f59726a4211877c42413a41073d073860ec938706b68c84a80d8c199d"
+  },
+  {
+    "menu": "/ip/dns/adlist",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/dns/adlist",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "comment": "made by hand",
+      "disabled": "true",
+      "ssl-verify": "hand-ssl-verify",
+      "url": "hand-url"
+    },
+    "fingerprint": "003aaccc5d5207c102c5b4a81f42b86568b429a1a574454d3edac09eaab68855"
+  },
+  {
+    "menu": "/ip/dns/static",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "address-list": "hand-address-list",
+      "cname": "hand-cname",
+      "comment": "made by hand",
+      "disabled": "false",
+      "forward-to": "hand-forward-to",
+      "match-subdomain": "true",
+      "name": "hand-name",
+      "type": "hand-type"
+    },
+    "fingerprint": "2c03a32bbe5ae2fd08426eb1c980e208123f11f6eaa774f9f9c4e492858fa94c"
+  },
+  {
+    "menu": "/ip/dns/static",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/dns/static",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "address-list": "hand-address-list",
+      "cname": "hand-cname",
+      "comment": "made by hand",
+      "disabled": "true",
+      "forward-to": "hand-forward-to",
+      "match-subdomain": "true",
+      "name": "hand-name",
+      "type": "hand-type"
+    },
+    "fingerprint": "2bcf9c9671638a315dfca1800b43a6cbc1ec06114f4bab6248ab6a01efa2c468"
+  },
+  {
+    "menu": "/ip/firewall/address-list",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "false",
+      "list": "hand-list"
+    },
+    "fingerprint": "d3c541610a39794133c03248b9acb598d8744ed31884033a753d97cf0bb66767"
+  },
+  {
+    "menu": "/ip/firewall/address-list",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/firewall/address-list",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "true",
+      "list": "hand-list"
+    },
+    "fingerprint": "d3c541610a39794133c03248b9acb598d8744ed31884033a753d97cf0bb66767"
+  },
+  {
+    "menu": "/ipv6/firewall/address-list",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "false",
+      "list": "hand-list"
+    },
+    "fingerprint": "d3c541610a39794133c03248b9acb598d8744ed31884033a753d97cf0bb66767"
+  },
+  {
+    "menu": "/ipv6/firewall/address-list",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ipv6/firewall/address-list",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "address": "hand-address",
+      "comment": "made by hand",
+      "disabled": "true",
+      "list": "hand-list"
+    },
+    "fingerprint": "d3c541610a39794133c03248b9acb598d8744ed31884033a753d97cf0bb66767"
+  },
+  {
+    "menu": "/ip/firewall/raw",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "action": "hand-action",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "disabled": "false",
+      "dst-address-list": "hand-dst-address-list",
+      "in-interface-list": "hand-in-interface-list",
+      "log": "true",
+      "log-prefix": "hand-log-prefix",
+      "src-address-list": "hand-src-address-list"
+    },
+    "fingerprint": "bf1716b544c2639f1f91e882d0da7987e3f0bbf89e7d876b345f756bd4a0680f"
+  },
+  {
+    "menu": "/ip/firewall/raw",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/firewall/raw",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "action": "hand-action",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "disabled": "true",
+      "dst-address-list": "hand-dst-address-list",
+      "in-interface-list": "hand-in-interface-list",
+      "log": "true",
+      "log-prefix": "hand-log-prefix",
+      "src-address-list": "hand-src-address-list"
+    },
+    "fingerprint": "e6652cba6c4c3b5742c5acdca142d4e743970c4d9c524adbb4fc8c5d72e2495f"
+  },
+  {
+    "menu": "/ip/firewall/filter",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "action": "hand-action",
+      "address-list": "hand-address-list",
+      "address-list-timeout": "hand-address-list-timeout",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "connection-mark": "hand-connection-mark",
+      "connection-nat-state": "hand-connection-nat-state",
+      "connection-state": "hand-connection-state",
+      "disabled": "false",
+      "dst-address": "hand-dst-address",
+      "dst-address-list": "hand-dst-address-list",
+      "dst-port": "hand-dst-port",
+      "in-interface-list": "hand-in-interface-list",
+      "log": "true",
+      "log-prefix": "hand-log-prefix",
+      "out-interface-list": "hand-out-interface-list",
+      "protocol": "hand-protocol",
+      "psd": "hand-psd",
+      "reject-with": "hand-reject-with",
+      "src-address": "hand-src-address",
+      "src-address-list": "hand-src-address-list",
+      "src-mac-address": "hand-src-mac-address",
+      "time": "hand-time"
+    },
+    "fingerprint": "bf9f965d18e879a96c72bf20e8fb22512b616eafa7ae3a99b15c023600986510"
+  },
+  {
+    "menu": "/ip/firewall/filter",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/firewall/filter",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "action": "hand-action",
+      "address-list": "hand-address-list",
+      "address-list-timeout": "hand-address-list-timeout",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "connection-mark": "hand-connection-mark",
+      "connection-nat-state": "hand-connection-nat-state",
+      "connection-state": "hand-connection-state",
+      "disabled": "true",
+      "dst-address": "hand-dst-address",
+      "dst-address-list": "hand-dst-address-list",
+      "dst-port": "hand-dst-port",
+      "in-interface-list": "hand-in-interface-list",
+      "log": "true",
+      "log-prefix": "hand-log-prefix",
+      "out-interface-list": "hand-out-interface-list",
+      "protocol": "hand-protocol",
+      "psd": "hand-psd",
+      "reject-with": "hand-reject-with",
+      "src-address": "hand-src-address",
+      "src-address-list": "hand-src-address-list",
+      "src-mac-address": "hand-src-mac-address",
+      "time": "hand-time"
+    },
+    "fingerprint": "bb73194ca244d69c21d33cb4939769c80b5cef560c600eaa4fb1c963f2c9cf86"
+  },
+  {
+    "menu": "/ip/firewall/nat",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "action": "hand-action",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "disabled": "false",
+      "dst-address-type": "hand-dst-address-type",
+      "dst-port": "hand-dst-port",
+      "in-interface-list": "hand-in-interface-list",
+      "ipsec-policy": "hand-ipsec-policy",
+      "out-interface-list": "hand-out-interface-list",
+      "protocol": "hand-protocol",
+      "to-ports": "hand-to-ports"
+    },
+    "fingerprint": "c67bff90144e9d15f87446fe002f30f675f52d04f6b68467a9c42479b13ea2a5"
+  },
+  {
+    "menu": "/ip/firewall/nat",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ip/firewall/nat",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "action": "hand-action",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "disabled": "true",
+      "dst-address-type": "hand-dst-address-type",
+      "dst-port": "hand-dst-port",
+      "in-interface-list": "hand-in-interface-list",
+      "ipsec-policy": "hand-ipsec-policy",
+      "out-interface-list": "hand-out-interface-list",
+      "protocol": "hand-protocol",
+      "to-ports": "hand-to-ports"
+    },
+    "fingerprint": "897d9ee5454b71d3b5dcf67f08b35112d3e0fca7819f9961e59b68ee55a2ef61"
+  },
+  {
+    "menu": "/ipv6/firewall/filter",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "action": "hand-action",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "connection-state": "hand-connection-state",
+      "disabled": "false",
+      "dst-address-list": "hand-dst-address-list",
+      "dst-port": "hand-dst-port",
+      "hop-limit": "hand-hop-limit",
+      "in-interface-list": "hand-in-interface-list",
+      "log": "true",
+      "log-prefix": "hand-log-prefix",
+      "out-interface-list": "hand-out-interface-list",
+      "protocol": "hand-protocol",
+      "src-address": "hand-src-address",
+      "src-address-list": "hand-src-address-list",
+      "time": "9h-17h,mon,tue,wed,thu,fri"
+    },
+    "fingerprint": "dcbceed5cbdd80dcfea05bc4d85d9a5503f47a6a856fc517b6cd4a92398ddcb9"
+  },
+  {
+    "menu": "/ipv6/firewall/filter",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand"
+    },
+    "fingerprint": "d375734b9ae5e8b7225faa2aa46529040c7de1672b5fa88bfa3fa789ce28edd8"
+  },
+  {
+    "menu": "/ipv6/firewall/filter",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "action": "hand-action",
+      "chain": "hand-chain",
+      "comment": "made by hand",
+      "connection-state": "hand-connection-state",
+      "disabled": "true",
+      "dst-address-list": "hand-dst-address-list",
+      "dst-port": "hand-dst-port",
+      "hop-limit": "hand-hop-limit",
+      "in-interface-list": "hand-in-interface-list",
+      "log": "true",
+      "log-prefix": "hand-log-prefix",
+      "out-interface-list": "hand-out-interface-list",
+      "protocol": "hand-protocol",
+      "src-address": "hand-src-address",
+      "src-address-list": "hand-src-address-list",
+      "time": "9h-17h,mon,tue,wed,thu,fri"
+    },
+    "fingerprint": "43d1a4f829168166a5a66036cee0263ddd4674005b1e154677a45c327479e9b8"
+  },
+  {
+    "menu": "/ip/kid-control",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "disabled": "false",
+      "fri": "hand-fri",
+      "mon": "hand-mon",
+      "name": "hand-a",
+      "sat": "hand-sat",
+      "sun": "hand-sun",
+      "thu": "hand-thu",
+      "tue": "hand-tue",
+      "wed": "hand-wed"
+    },
+    "fingerprint": "43f2bdbc13bcd5cadced0873a247de4acb5b88568d33cd366f4affd9d37e02e4"
+  },
+  {
+    "menu": "/ip/kid-control",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "name": "hand-b"
+    },
+    "fingerprint": "06220039a48168073f2fdb26239076d8d2f40ee526e4c48db55549ebfe7cc338"
+  },
+  {
+    "menu": "/ip/kid-control",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "disabled": "true",
+      "fri": "hand-fri",
+      "mon": "hand-mon",
+      "name": "hand-a",
+      "sat": "hand-sat",
+      "sun": "hand-sun",
+      "thu": "hand-thu",
+      "tue": "hand-tue",
+      "wed": "hand-wed"
+    },
+    "fingerprint": "43f2bdbc13bcd5cadced0873a247de4acb5b88568d33cd366f4affd9d37e02e4"
+  },
+  {
+    "menu": "/ip/kid-control/device",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "disabled": "false",
+      "mac-address": "hand-mac-address",
+      "name": "hand-a",
+      "user": "hand-user"
+    },
+    "fingerprint": "a18bf58f9c237ddb89416220c7076826363b3cefecc8396989b2c619bd482302"
+  },
+  {
+    "menu": "/ip/kid-control/device",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "name": "hand-b",
+      "user": "hand-owner"
+    },
+    "fingerprint": "7baa79d929789e4bc470395eddf90b231df08543b2400aae27413480844bd031"
+  },
+  {
+    "menu": "/ip/kid-control/device",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "disabled": "true",
+      "mac-address": "hand-mac-address",
+      "name": "hand-a",
+      "user": "hand-user"
+    },
+    "fingerprint": "a18bf58f9c237ddb89416220c7076826363b3cefecc8396989b2c619bd482302"
+  },
+  {
+    "menu": "/interface/wifi/channel",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "band": "hand-band",
+      "comment": "made by hand",
+      "disabled": "false",
+      "frequency": "hand-frequency",
+      "name": "hand-a",
+      "width": "hand-width"
+    },
+    "fingerprint": "482871966c26ecbc09486453e45dcdc48540071973ab0e681adb947ecdb0f136"
+  },
+  {
+    "menu": "/interface/wifi/channel",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/wifi/channel",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "band": "hand-band",
+      "comment": "made by hand",
+      "disabled": "true",
+      "frequency": "hand-frequency",
+      "name": "hand-a",
+      "width": "hand-width"
+    },
+    "fingerprint": "482871966c26ecbc09486453e45dcdc48540071973ab0e681adb947ecdb0f136"
+  },
+  {
+    "menu": "/interface/wifi/security",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "authentication-types": "hand-authentication-types",
+      "comment": "made by hand",
+      "disabled": "false",
+      "ft": "true",
+      "ft-over-ds": "true",
+      "name": "hand-a",
+      "passphrase": "hand-passphrase",
+      "wps": "hand-wps"
+    },
+    "fingerprint": "c7bcdd5fdf7ae11f4a64ab333c0999e73f52b5ec51f64b13ee653588a3a0acea"
+  },
+  {
+    "menu": "/interface/wifi/security",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/wifi/security",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "authentication-types": "hand-authentication-types",
+      "comment": "made by hand",
+      "disabled": "true",
+      "ft": "true",
+      "ft-over-ds": "true",
+      "name": "hand-a",
+      "passphrase": "hand-passphrase",
+      "wps": "hand-wps"
+    },
+    "fingerprint": "c7bcdd5fdf7ae11f4a64ab333c0999e73f52b5ec51f64b13ee653588a3a0acea"
+  },
+  {
+    "menu": "/interface/wifi/datapath",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "bridge": "hand-bridge",
+      "client-isolation": "true",
+      "comment": "made by hand",
+      "disabled": "false",
+      "name": "hand-a",
+      "vlan-id": "hand-vlan-id"
+    },
+    "fingerprint": "8d0d2d820871c521237fb2812efbf1a54d23c2859cd90dbe8e574b045121ecfc"
+  },
+  {
+    "menu": "/interface/wifi/datapath",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/wifi/datapath",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "bridge": "hand-bridge",
+      "client-isolation": "true",
+      "comment": "made by hand",
+      "disabled": "true",
+      "name": "hand-a",
+      "vlan-id": "hand-vlan-id"
+    },
+    "fingerprint": "8d0d2d820871c521237fb2812efbf1a54d23c2859cd90dbe8e574b045121ecfc"
+  },
+  {
+    "menu": "/interface/wifi/configuration",
+    "seed": "A",
+    "row": {
+      ".id": "*A",
+      "channel": "hand-channel",
+      "comment": "made by hand",
+      "country": "hand-country",
+      "datapath": "hand-datapath",
+      "disabled": "false",
+      "hide-ssid": "true",
+      "mode": "hand-mode",
+      "name": "hand-a",
+      "security": "hand-security",
+      "ssid": "hand-ssid",
+      "tx-power": "hand-tx-power"
+    },
+    "fingerprint": "009ccc1398496ef52554bcd0205343526b1fe113742822c4a7bd92fdee7c4f82"
+  },
+  {
+    "menu": "/interface/wifi/configuration",
+    "seed": "B",
+    "row": {
+      ".id": "*B",
+      "comment": "also made by hand",
+      "name": "hand-b"
+    },
+    "fingerprint": "82f47cddccdab0cea558f41530bfa3d925b1d0264abb7c16b36fa48324769615"
+  },
+  {
+    "menu": "/interface/wifi/configuration",
+    "seed": "C",
+    "row": {
+      ".id": "*C",
+      "channel": "hand-channel",
+      "comment": "made by hand",
+      "country": "hand-country",
+      "datapath": "hand-datapath",
+      "disabled": "true",
+      "hide-ssid": "true",
+      "mode": "hand-mode",
+      "name": "hand-a",
+      "security": "hand-security",
+      "ssid": "hand-ssid",
+      "tx-power": "hand-tx-power"
+    },
+    "fingerprint": "009ccc1398496ef52554bcd0205343526b1fe113742822c4a7bd92fdee7c4f82"
+  }
+]

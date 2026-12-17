@@ -1,0 +1,183 @@
+name: release
+# The tag-driven release (docs spec DL3): check on every PR that touches the
+# release's own files and on a dispatch (a dry run), and check, publish and
+# release on a pushed vX.Y.Z or vX.Y.Z-rc.N tag. The RC publishes to the
+# private package; go-public makes the package public (spec §8.2).
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release/**
+      - deploy/**
+      - CHANGELOG.md
+permissions:
+  contents: read
+# Tag runs share one group, so two releases never run at once (both would
+# move the moving tags and fight over the release). GitHub keeps at most one
+# running and one pending run per group, and cancel-in-progress: false does
+# not change that: a newer pending run cancels the older pending one. So
+# with rc.1 running and rc.2 then rc.3 pushed, rc.2 is never published —
+# push the next tag after the last run finishes. PR and dispatch runs keep
+# one group per ref, under the same one-running, one-pending rule.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'release-tags' || format('release-{0}', github.ref) }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      # All history: the tag must name the checked-out commit, and the
+      # version stamp reads git describe.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version: "1.27.x", check-latest: true, cache: true }
+      # Steps 1-3. On a tag run the tag itself is checked; on a dispatch or a
+      # PR there is no tag, and the version comes from openapi.json.
+      - env:
+          TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
+        run: scripts/release/check-version.sh "$TAG"
+      # Step 4: an amd64 build, loaded, with VERSION and COMMIT. On a tag the
+      # version is the tag's own (two tags can name one commit, and git
+      # describe would pick either); otherwise make -s version's.
+      - id: version
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [ -n "$TAG" ]; then
+            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(make -s version | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: amberwall:release-check
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ steps.version.outputs.commit }}
+      # Step 5: the hardened-compose smoke test on that image.
+      - run: scripts/docker/smoke.sh amberwall:release-check
+      # Step 6: govulncheck over the built binary, at the exact release the
+      # govulncheck workflow pins. Installed and run as the binary itself —
+      # `go run` collapses the exit codes, and a failure to run would read as
+      # a clean result. The script fails closed: any reported vulnerability
+      # fails the check.
+      - run: |
+          docker create --name amberwall-check amberwall:release-check >/dev/null
+          docker cp amberwall-check:/amberwalld "$RUNNER_TEMP/amberwalld"
+          docker rm amberwall-check >/dev/null
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+      - run: scripts/release/govulncheck-binary.sh "$RUNNER_TEMP/amberwalld"
+  publish:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: check
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0 }
+      - id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo "version=${TAG#v}"
+            echo "commit=$(git rev-parse --short HEAD)"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+      # A final X.Y.Z tags X.Y.Z, X.Y and latest; an RC tags itself alone.
+      - id: tags
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          tags="ghcr.io/atgplatforms/amberwall:$VERSION"
+          if [[ "$TAG" != *-rc.* ]]; then
+            tags="$tags
+          ghcr.io/atgplatforms/amberwall:${VERSION%.*}
+          ghcr.io/atgplatforms/amberwall:latest"
+          fi
+          {
+            echo 'tags<<EOF'
+            echo "$tags"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          # The release-only label (docs spec DL1): when the image was made.
+          labels: org.opencontainers.image.created=${{ steps.version.outputs.created }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ steps.version.outputs.commit }}
+          sbom: true
+          provenance: mode=max
+      # Keyless: the OIDC identity of this very run is the signer.
+      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/atgplatforms/amberwall@${DIGEST}"
+  release:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0 }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          version="${TAG#v}"
+          # The files are made before the release exists: a failing script
+          # then leaves no half-made release (review F1).
+          # DL3: the verify identity is this run's own workflow ref.
+          scripts/release/notes.sh "$version" "$DIGEST" "https://github.com/$GITHUB_WORKFLOW_REF" > "$RUNNER_TEMP/notes.md"
+          # DL3: the attached compose file pins tag@digest, not a bare digest.
+          scripts/release/pin-compose.sh "ghcr.io/atgplatforms/amberwall:$version@$DIGEST" \
+            < deploy/compose/docker-compose.yml > "$RUNNER_TEMP/docker-compose.yml"
+          # b9 (docs spec §6.5): GitHub renames an uploaded leading-dot file
+          # (.env.example becomes default.env.example), and the guide's
+          # Install says env.example — so the upload carries that name.
+          cp deploy/compose/.env.example "$RUNNER_TEMP/env.example"
+          args=(--repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md")
+          case "$TAG" in *-rc.*) args+=(--prerelease) ;; esac
+          # A re-run updates the release it made, and clobbers the files it
+          # uploaded: nothing is duplicated.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY"; then
+            gh release edit "$TAG" "${args[@]}"
+          else
+            gh release create "$TAG" "${args[@]}"
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$RUNNER_TEMP/docker-compose.yml" "$RUNNER_TEMP/env.example"

@@ -1,0 +1,1 @@
+0 R name=pppoe-wan interface=ether1 user=isp

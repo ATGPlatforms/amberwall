@@ -1,0 +1,66 @@
+# Dependabot (docs spec DL5): weekly, grouped, and pinned where the code is
+# pinned. Minor and patch updates share one PR per ecosystem, so a week's
+# noise is four PRs; a major update — a breaking change — gets its own
+# (after 0.1.0; see below).
+#
+# Major updates are ignored until after 0.1.0 ships (docs spec §6.1): before
+# the first release a major is churn without a release to put it in. Remove
+# the ignore blocks at go-public's cleanup, when 0.1.0 is tagged and the
+# majors become ordinary PRs to triage.
+#
+# The docker ecosystem keeps deploy/docker/Dockerfile's digest pins fresh,
+# which is why the FROMs are digest-pinned rather than tag-pinned.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major

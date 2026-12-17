@@ -1,0 +1,199 @@
+Afghanistan
+Aland Islands
+Albania
+Algeria
+American Samoa
+Andorra
+Anguilla
+Antigua and Barbuda
+Argentina
+Armenia
+Aruba
+Australia
+Austria
+Azerbaijan
+Bahamas
+Bahrain
+Bangladesh
+Barbados
+Belarus
+Belgium
+Belize
+Bermuda
+Bhutan
+Bolivia
+Bosnia and Herzegovina
+Brazil
+British Virgin Islands
+Brunei Darussalam
+Bulgaria
+Burkina Faso
+Cambodia
+Cameroon
+Canada
+Cayman Islands
+Central Africa Republic
+Chad
+Chile
+China
+Christmas Island
+Colombia
+Cook Islands
+Costa Rica
+Croatia
+Cyprus
+Czech
+Denmark
+Dominica
+Dominican Republic
+ETSI 5.5-5.7 Outdoor
+Ecuador
+Egypt
+El Salvador
+Estonia
+Ethiopia
+Falkland Islands
+Faroe Islands
+Finland
+France
+French Guiana
+French Polynesia
+French Southern Territories
+Georgia
+Germany
+Ghana
+Gibraltar
+Greece
+Greenland
+Grenada
+Guadeloupe
+Guam
+Guatemala
+Guernsey
+Guyana
+Haiti
+Heard Island and McDonald Islands
+Holy See
+Honduras
+Hong Kong
+Hungary
+Iceland
+India
+Indonesia
+Iraq
+Ireland
+Isle of Man
+Israel
+Italy
+Ivory Coast
+Jamaica
+Japan
+Jersey
+Jordan
+Kazakhstan
+Kenya
+Kuwait
+Latvia
+Lebanon
+Lesotho
+Liechtenstein
+Lithuania
+Luxembourg
+Macau
+Malawi
+Malaysia
+Maldives
+Malta
+Marshall Islands
+Martinique
+Mauritania
+Mauritius
+Mayotte
+Mexico
+Micronesia
+Moldova
+Monaco
+Mongolia
+Montenegro
+Montserrat
+Morocco
+Myanmar
+Namibia
+Nepal
+Netherlands
+Netherlands Antilles
+New Caledonia
+New Zealand
+Nicaragua
+Nigeria
+Niue
+Norfolk Island
+North Macedonia
+Northern Mariana Islands
+Norway
+Oman
+Pakistan
+Palau
+Panama
+Papua New Guinea
+Paraguay
+Peru
+Philippines
+Poland
+Portugal
+Puerto Rico
+Qatar
+Reunion
+Romania
+Russia
+Rwanda
+Saint Barthelemy
+Saint Helena, Ascension and Tristan da Cunha
+Saint Kitts and Nevis
+Saint Lucia
+Saint Martin
+Saint Pierre and Miquelon
+Saint Vincent and the Grenadines
+Samoa
+San Marino
+Sao Tome and Principe
+Saudi Arabia
+Senegal
+Serbia
+Singapore
+Sint Maarten
+Slovakia
+Slovenia
+South Africa
+South Korea
+Spain
+Sri Lanka
+Superchannel
+Suriname
+Svalbard and Jan Mayen
+Sweden
+Switzerland
+Taiwan
+Tanzania
+Thailand
+Togo
+Trinidad and Tobago
+Tunisia
+Turkey
+Turks and Caicos
+UK 5.8 fixed
+Uganda
+Ukraine
+United Arab Emirates
+United Kingdom
+United States
+United States Minor Outlying Islands
+Uruguay
+Uzbekistan
+Vanuatu
+Venezuela
+Viet Nam
+Virgin Islands
+Wallis and Futuna
+Yemen
+Zimbabwe

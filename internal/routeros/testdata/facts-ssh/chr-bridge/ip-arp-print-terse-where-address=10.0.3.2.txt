@@ -1,0 +1,2 @@
+0 DC address=10.0.3.2 mac-address=52:55:0A:00:03:02 interface=rc37b published=no status=reachable vrf=main
+
