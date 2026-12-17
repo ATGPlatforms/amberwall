@@ -122,6 +122,15 @@ var (
 	// boot and a long run-after-reset without leaving a job waiting all day
 	// for a router that is never coming back.
 	ReconnectWait = 5 * time.Minute
+	// RestoreWait is how long Put back waits for the router to come back from
+	// the backup load as itself. It is separate from ReconnectWait because a
+	// backup load reboots slower than the take-over's reset: on bench 2 an ax3
+	// took at least 3m24s to answer SSH after one (S9-2), and an ax3 has taken
+	// 7m32s to come back from a reset to its defaults. A wait that runs out
+	// costs only time. One that ends too soon reports a router that was put
+	// back as one that wasn't. It is a variable so tests can shrink it, as
+	// ReconnectWait is.
+	RestoreWait = 10 * time.Minute
 	// ProbeInterval is the gap between two probes of a router that has not
 	// answered yet, and between two of check 3's reads of an internet address
 	// that has not come up yet.

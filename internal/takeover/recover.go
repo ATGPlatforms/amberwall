@@ -259,6 +259,22 @@ func (j *Job) loadBackup(ctx context.Context, user string, job *store.TakeoverJo
 	return true, nil
 }
 
+// restoreOutcome is what one probe of a router being put back found.
+type restoreOutcome string
+
+const (
+	// outcomeNoAnswer is a router that did not answer.
+	outcomeNoAnswer restoreOutcome = "no answer"
+	// outcomePasswordRefused is a router that answered and refused the password typed.
+	outcomePasswordRefused restoreOutcome = "password refused"
+	// outcomeAnotherName is a router that answered to a name other than the one recorded.
+	outcomeAnotherName restoreOutcome = "another identity"
+	// outcomeNothingToCompare is a job with no recorded name to compare the router by.
+	outcomeNothingToCompare restoreOutcome = "nothing to compare"
+	// outcomeConfirmed is the router answering as itself.
+	outcomeConfirmed restoreOutcome = "confirmed"
+)
+
 // awaitRestore waits for the router to come back from the reboot the backup
 // load caused and ends the job restored. It holds no lock: the row says
 // running, which is what keeps everything else off the router.
@@ -280,7 +296,16 @@ func (j *Job) awaitRestore(ctx context.Context, job store.TakeoverJob) {
 	// ends this wait: the context is uncancellable on purpose
 	// (context.WithoutCancel), exactly as the take-over's own run is, so a
 	// browser going away cannot leave a rebooting router with nobody watching.
-	giveUp := time.After(ReconnectWait)
+	start := time.Now()
+	_ = j.step(ctx, &job, StepReset, "running",
+		"the router is restarting with your old settings, which can take up to "+RestoreWait.String())
+	// Put back has its own window, RestoreWait: a backup load reboots slower
+	// than the take-over's reset, so the take-over's ReconnectWait is not
+	// enough (S9-2).
+	giveUp := time.After(RestoreWait)
+	attempts := 0
+	last := outcomeNoAnswer
+	lastName := ""
 	for {
 		// The wait comes first. The router accepts the load command and only
 		// then reboots, so for the second or two in between it is still
@@ -288,32 +313,46 @@ func (j *Job) awaitRestore(ctx context.Context, job store.TakeoverJob) {
 		// straight away would call that "it came back".
 		select {
 		case <-giveUp:
+			slog.Warn("put back: the router did not confirm in time",
+				"job", job.ID, "outcome", string(last), "attempts", attempts, "window", RestoreWait.String())
+			pf, _ := preflightOf(&job)
 			// Failed, not restored, and the classification stands: the backup
 			// load went out but nothing confirmed it took, and the sealed
 			// credentials stay on the row because they may still be the only
 			// way in to a router that is exactly as it was before this ran.
 			job.State = string(StateFailed)
 			_ = j.lastStep(ctx, &job, StepReset, "failed",
-				"Your old settings were sent back to the router, but it did not answer as itself "+
-					"again within "+ReconnectWait.String()+", so Amberwall cannot confirm they took.")
+				restoreFailedSentence(last, restoreTarget(&job), lastName, pf.Identity))
 			return
 		case <-time.After(ProbeInterval):
 		}
-		if detail, ok := j.restoreConfirmed(ctx, &job); ok {
+		attempts++
+		o, name := j.probeRestore(ctx, &job)
+		if attempts == 1 || o != last {
+			slog.Info("put back: the router's answer changed",
+				"job", job.ID, "outcome", string(o), "name", name, "attempt", attempts,
+				"after", time.Since(start).Round(time.Second).String())
+		}
+		last, lastName = o, name
+		if o == outcomeConfirmed {
 			job.State = string(StateRestored)
 			job.Classification = string(ClassRestored)
 			job.Error = ""
-			_ = j.lastStep(ctx, &job, StepReset, "ok", detail)
+			_ = j.lastStep(ctx, &job, StepReset, "ok",
+				"Your router was put back the way it was, and answers as "+name+" again.")
 			return
 		}
 	}
 }
 
-// restoreConfirmed reports whether the router has come back as the one the user
-// had before Amberwall, and the sentence that says so. It is spec §4's own test
-// and nothing weaker: the admin password the user typed signs in, at the
-// address the router was on before the take-over, and the router answers to the
-// identity the preflight recorded.
+// probeRestore reports what one probe of the router found and, when the probe
+// got in, the name the router answered to: the recorded one when it is back as
+// the router the user had before Amberwall, or another (empty when it could not
+// be read) when it is not.
+// It is spec §4's own test and nothing weaker: the admin password the user
+// typed signs in, at the address the router was on before the take-over, and
+// the router answers to the identity the preflight recorded. Its outcome says
+// which of those failed when the probe did not confirm.
 //
 // Every part of that is load-bearing. The reset took the typed password away
 // (keep-users=no) and the backup is what brings it back, so the password
@@ -326,14 +365,16 @@ func (j *Job) awaitRestore(ctx context.Context, job store.TakeoverJob) {
 // broken.
 //
 // A job whose preflight recorded no identity at all therefore has nothing that
-// can confirm it, and says so by never confirming: the window runs out and the
-// job ends failed, with its credentials kept and a message that claims no check
-// it did not make. The alternative — believing the password on its own — is the
-// same wrong answer with the credentials destroyed.
+// can confirm it: this reports outcomeNothingToCompare without dialling, the
+// window runs out and the job ends failed, with its credentials kept and a
+// message that claims no check it did not make. The alternative — believing the
+// password on its own — is the same wrong answer with the credentials
+// destroyed.
 //
 // Not answering yet is the ordinary case for most of a reboot, so this reports
-// false and is asked again rather than treating any of it as a failure.
-func (j *Job) restoreConfirmed(ctx context.Context, job *store.TakeoverJob) (string, bool) {
+// outcomeNoAnswer and is asked again rather than treating any of it as a
+// failure.
+func (j *Job) probeRestore(ctx context.Context, job *store.TakeoverJob) (restoreOutcome, string) {
 	pf, _ := preflightOf(job)
 	if pf.Identity == "" {
 		// The preflight never got a name to record, so there is nothing here
@@ -346,11 +387,11 @@ func (j *Job) restoreConfirmed(ctx context.Context, job *store.TakeoverJob) (str
 		// Unconfirmed, then, for as long as the window lasts — which ends the
 		// job failed with those credentials kept, and the message says exactly
 		// what was and was not checked.
-		return "", false
+		return outcomeNothingToCompare, ""
 	}
 	admin, ok := j.typedAdminLogin(job)
 	if !ok {
-		return "", false // restore refuses without it; nothing gets this far
+		return outcomeNothingToCompare, "" // restore refuses before this, so nothing gets here
 	}
 	// One budget for the whole probe, dial and read together, and it is
 	// released only once the read is done: cancelling it before the read — and
@@ -360,14 +401,17 @@ func (j *Job) restoreConfirmed(ctx context.Context, job *store.TakeoverJob) (str
 	defer cancel()
 	s, err := j.dialAt(one, admin)
 	if err != nil {
-		return "", false
+		if routeros.ClassifySSHError(err) == routeros.SSHFailureAuthRefused {
+			return outcomePasswordRefused, ""
+		}
+		return outcomeNoAnswer, ""
 	}
 	defer func() { _ = s.Close() }()
 	name := identityOf(one, s)
 	if name != pf.Identity {
 		// It answers, but as something other than the router the preflight
 		// saw, so the backup has not taken yet.
-		return "", false
+		return outcomeAnotherName, name
 	}
 	// Confirmed, so this session is the last one this job will ever have on
 	// this router — and the router is about to go back to the household with
@@ -381,7 +425,28 @@ func (j *Job) restoreConfirmed(ctx context.Context, job *store.TakeoverJob) (str
 	// deserves a probe budget of its own rather than whatever the identity
 	// read happened to leave behind.
 	j.removeScript(ctx, s)
-	return "Your router was put back the way it was, and answers as " + name + " again.", true
+	return outcomeConfirmed, name
+}
+
+// restoreFailedSentence is what Put back says when RestoreWait runs out: the
+// copy went out, the wait ended, and the last answer the router gave names the
+// reason it could not be confirmed.
+func restoreFailedSentence(o restoreOutcome, host, name, want string) string {
+	base := "Your old settings were sent back to the router, but it did not answer as itself again within " +
+		RestoreWait.String() + ", so Amberwall cannot confirm they took."
+	switch o {
+	case outcomePasswordRefused:
+		return base + " The router at " + host + " did not accept the admin password you typed."
+	case outcomeAnotherName:
+		if name == "" {
+			return base + " The router at " + host + " let Amberwall in, but its name could not be read."
+		}
+		return base + ` The router at ` + host + ` answered as "` + name + `", not "` + want + `".`
+	case outcomeNothingToCompare:
+		return base + " Amberwall recorded no name for this router before it started, so it has nothing to compare it with."
+	default:
+		return base + " Nothing answered at " + host + "."
+	}
 }
 
 // typedAdminLogin is the admin credentials the user typed, aimed at the address

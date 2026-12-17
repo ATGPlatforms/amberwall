@@ -3,6 +3,8 @@ package takeover
 import (
 	"context"
 	"net"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/ATGPlatforms/amberwall/internal/intent"
@@ -175,39 +177,94 @@ func (j *Job) verify(ctx context.Context, c *conn, job *store.TakeoverJob, reset
 		add("the router is sending its log", true, last.Format(time.RFC3339))
 	}
 
-	// 6. Wi-Fi. disabled=true is a real failure — the network the user just
-	//    named is not on the air. running=false is only a warning: on this
-	//    hardware running is true solely while a client is associated, so an
-	//    enabled, beaconing radio with nobody on it reads false
-	//    (C1, measured on the bench).
-	if j.expectWifi {
+	// 6. Wi-Fi. The renderer switches rows off on purpose: a network the
+	//    household unticked, a radio switched off, a band no network uses
+	//    (S9-1, bench 2). So check 6 judges only the rows it leaves on, the
+	//    same list reconcile's health check requires. A row that is switched
+	//    off or missing is a real failure — the network the user just named
+	//    is not on the air. running=false is only a warning: on this hardware
+	//    running is true solely while a client is associated, so an enabled,
+	//    beaconing radio with nobody on it reads false (C1, measured on the
+	//    bench).
+	if len(j.wifiOn) > 0 {
 		ifs, err := c.client.Print(ctx, "interface/wifi",
 			&routeros.PrintOptions{PropList: []string{"name", "running", "disabled"}})
-		off, up := "", false
-		for _, row := range ifs {
-			if isTrue(row["disabled"]) {
-				off = row["name"]
-			}
-			if isTrue(row["running"]) {
-				up = true
-			}
-		}
 		switch {
 		case err != nil:
 			add("Wi-Fi is switched on", false, checkDetail(err))
 		case len(ifs) == 0:
 			add("Wi-Fi is switched on", false, "the router has no Wi-Fi networks")
-		case off != "":
-			add("Wi-Fi is switched on", false, off+" is switched off")
 		default:
-			add("Wi-Fi is switched on", true, "")
-			if !up {
-				warn("No device has joined the Wi-Fi yet. The radios are on; this is what the router " +
-					"reports until something connects.")
+			if detail := wifiOff(j.wifiOn, ifs); detail != "" {
+				add("Wi-Fi is switched on", false, detail)
+			} else {
+				add("Wi-Fi is switched on", true, "")
+				up := false
+				for _, row := range ifs {
+					if slices.Contains(j.wifiOn, row["name"]) && isTrue(row["running"]) {
+						up = true
+					}
+				}
+				if !up {
+					warn("No device has joined the Wi-Fi yet. The radios are on; this is what the router " +
+						"reports until something connects.")
+				}
 			}
 		}
 	}
 	return res
+}
+
+// wifiOff names the rows among want that the router reports switched off or
+// does not have at all, in want's order: "a is switched off", "a and b are
+// switched off", "a is switched off; c is not on the router". It returns ""
+// when every row in want is present and not switched off.
+func wifiOff(want []string, rows []routeros.Object) string {
+	// list joins names as "a", "a and b", or "a, b and c".
+	list := func(names []string) string {
+		switch len(names) {
+		case 0:
+			return ""
+		case 1:
+			return names[0]
+		case 2:
+			return names[0] + " and " + names[1]
+		default:
+			return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+		}
+	}
+	var switchedOff, missing []string
+	for _, name := range want {
+		exists, off := false, false
+		for _, row := range rows {
+			if row["name"] == name {
+				exists, off = true, isTrue(row["disabled"])
+				break
+			}
+		}
+		switch {
+		case !exists:
+			missing = append(missing, name)
+		case off:
+			switchedOff = append(switchedOff, name)
+		}
+	}
+	var parts []string
+	if len(switchedOff) > 0 {
+		verb := " are switched off"
+		if len(switchedOff) == 1 {
+			verb = " is switched off"
+		}
+		parts = append(parts, list(switchedOff)+verb)
+	}
+	if len(missing) > 0 {
+		verb := " are not on the router"
+		if len(missing) == 1 {
+			verb = " is not on the router"
+		}
+		parts = append(parts, list(missing)+verb)
+	}
+	return strings.Join(parts, "; ")
 }
 
 // checkDetail gives the words Apply's checks give for err (reconcile's routerErrorText).

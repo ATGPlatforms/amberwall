@@ -306,10 +306,10 @@ func Apply(ctx context.Context, c routeros.Client, plan Plan, g Guard,
 	emit(Progress{Phase: "probe"})
 	res.Probe = probe(ctx)
 	if !res.Probe.OK {
-		err := fmt.Errorf("the router was not healthy after the change: %s", probeFailure(res.Probe))
+		err := fmt.Errorf("the router was not healthy after the change: %s", ProbeFailure(res.Probe))
 		if total == 0 {
 			// Nothing was sent, so there was no change to be after.
-			err = fmt.Errorf("the router was not healthy: %s", probeFailure(res.Probe))
+			err = fmt.Errorf("the router was not healthy: %s", ProbeFailure(res.Probe))
 		}
 		if refusal := probeRefusal(res.Probe); refusal != nil {
 			err = fmt.Errorf("%w: %w", err, refusal)

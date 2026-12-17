@@ -340,7 +340,7 @@ func (j *Job) looksLikeFactoryDefaults(ctx context.Context, s *routeros.SSH) boo
 // is bounded by ProbeTimeout, so a device answering TCP and no more costs one
 // timeout and reads as "" rather than stranding its caller. Every caller
 // treats "" as "not the identity I was looking for", which is the fail-closed
-// answer on both paths that ask — restoreConfirmed refuses to confirm, and
+// answer on both paths that ask — probeRestore refuses to confirm, and
 // looksLikeFactoryDefaults refuses to call it factory-defaults.
 func identityOf(ctx context.Context, s *routeros.SSH) string {
 	out, err := probeRead(ctx, s, identityCommand)
