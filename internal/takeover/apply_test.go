@@ -318,13 +318,7 @@ func TestATakeoverWithTheGuestWifiOffEndsDone(t *testing.T) {
 	f := takenOverFake()
 	j, srv := reviewedJobEditing(t, f, guestWifiOff)
 	_, rows := wifiOf(t, j, mustActive(t, j))
-	premise := false
-	for _, row := range rows {
-		if row["name"] == "wifi1-guest" && row["disabled"] == "true" {
-			premise = true
-		}
-	}
-	if !premise {
+	if !hasRow(rows, "wifi1-guest", "true") {
 		t.Fatalf("no guest row is switched off in the rendered settings: %v", rows)
 	}
 	f.Tables["interface/wifi"] = rows

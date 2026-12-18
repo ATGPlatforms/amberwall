@@ -1130,42 +1130,77 @@ func mustSnapshot(t *testing.T, j *Job) store.TakeoverSnapshot {
 	return snap
 }
 
-// putBack makes the fake router behave the way a real one does when the backup
-// takes: it accepts the load command, reboots, and comes back running what it
-// had before Amberwall — the identity the preflight recorded, no amberwall
-// user, and the admin password the user typed. Until then it goes on answering
-// as the half-finished take-over left it.
-func putBack(srv *sshtest.Server) {
-	var restored atomic.Bool
+// putBackWhen makes the fake router behave the way a real one does when the
+// backup takes: it accepts the load command, reboots, and comes back running
+// what it had before Amberwall — the identity the preflight recorded, no
+// amberwall user, and the admin password the user typed. Until then it answers
+// with partialTakeoverConsole, and from the moment the router is back with
+// routerConsoleExec.
+//
+// On a command starting /system/backup load it calls loaded() once for the
+// load and keeps the check that returns, answering ("", 0). Before each later
+// command it asks the check, passing the command; the first yes is sticky, so
+// the router stays back and that same command is answered by the restored
+// console. Its state is safe for concurrent Exec calls: probes arrive on SSH
+// sessions of their own.
+//
+// putBack, putBackAfter and putBackAfterReads are its three uses.
+func putBackWhen(srv *sshtest.Server, loaded func() func(cmd string) bool) {
 	broken, was := partialTakeoverConsole(srv), routerConsoleExec(srv)
+	var mu sync.Mutex
+	var check func(cmd string) bool
+	restored := false
 	srv.Exec = func(cmd string) (string, int) {
+		mu.Lock()
 		if strings.HasPrefix(cmd, "/system/backup load") {
-			restored.Store(true)
+			check = loaded()
+			mu.Unlock()
 			return "", 0
 		}
-		if restored.Load() {
+		if !restored && check != nil && check(cmd) {
+			restored = true
+		}
+		back := restored
+		mu.Unlock()
+		if back {
 			return was(cmd)
 		}
 		return broken(cmd)
 	}
 }
 
+// putBack is putBackWhen with a check that always says yes: the router is back
+// before its next command.
+func putBack(srv *sshtest.Server) {
+	putBackWhen(srv, func() func(cmd string) bool {
+		return func(string) bool { return true }
+	})
+}
+
 // putBackAfter is putBack except the router answers as its old self only d
 // after the load command, for the tests about a router that takes its time
 // coming back.
 func putBackAfter(srv *sshtest.Server, d time.Duration) {
-	var restored atomic.Bool
-	broken, was := partialTakeoverConsole(srv), routerConsoleExec(srv)
-	srv.Exec = func(cmd string) (string, int) {
-		if strings.HasPrefix(cmd, "/system/backup load") {
-			time.AfterFunc(d, func() { restored.Store(true) })
-			return "", 0
+	putBackWhen(srv, func() func(cmd string) bool {
+		loadAt := time.Now()
+		return func(string) bool { return time.Since(loadAt) >= d }
+	})
+}
+
+// putBackAfterReads is putBack except the router comes back after n identity
+// reads following the load rather than on a timer. The check counts the
+// commands carrying identityCommand atomically and says yes from the (n+1)th
+// read on; that read, and every command after it, is answered as restored.
+func putBackAfterReads(srv *sshtest.Server, n int) {
+	putBackWhen(srv, func() func(cmd string) bool {
+		var reads atomic.Int32
+		return func(cmd string) bool {
+			if !strings.Contains(cmd, identityCommand) {
+				return false
+			}
+			return int(reads.Add(1)) > n
 		}
-		if restored.Load() {
-			return was(cmd)
-		}
-		return broken(cmd)
-	}
+	})
 }
 
 // emptyStore is a store with no take-over job in it.

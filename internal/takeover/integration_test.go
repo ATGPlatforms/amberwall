@@ -783,7 +783,15 @@ func brokenTakeover(t *testing.T, rig *chrRig, place func(script string) (string
 	if restored.Classification != ClassRestored {
 		t.Errorf("classification after a restore = %q, want %q", restored.Classification, ClassRestored)
 	}
-	if _, ok, _ := st.Versions.Current(ctx); ok {
+	// The restore wait alone can use up most of the test-wide deadline, so the
+	// recorded version is read with a deadline of its own (CR-1).
+	vctx, vcancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer vcancel()
+	_, ok, err := st.Versions.Current(vctx)
+	if err != nil {
+		t.Fatalf("reading the recorded version: %v", err)
+	}
+	if ok {
 		t.Error("a take-over that never verified must not have recorded a version")
 	}
 	// And the test checks the router for itself rather than believing the job:
