@@ -1,4 +1,4 @@
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 import { toBeDisabled as rawToBeDisabled, toBeEnabled as rawToBeEnabled } from "@testing-library/jest-dom/matchers";
 import { takeFocusViolations } from "./test/focusGuard";
 
