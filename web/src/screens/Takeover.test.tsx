@@ -39,7 +39,7 @@ const maskedYaml = intentYaml.replace(/passphrase: [^,}\n]+/g, "passphrase: •�
 // doneStatus is the status a finished take-over reports (Task 17), its
 // passwords masked as the server masks them (PW-72).
 const doneStatus = {
-  active: true, state: "done", step: "audit", facts: preflight, intent: maskedYaml,
+  id: 7, active: true, state: "done", step: "audit", facts: preflight, intent: maskedYaml,
   messages: [{ step: "audit", status: "ok", message: "14 checks passed, 2 worth fixing, 1 need fixing" }],
   needsPassword: false,
 };
@@ -1356,7 +1356,7 @@ test("the before-Amberwall downloads are offered with a warning about what is in
   mockTakeover(doneStatus);
   show();
   expect(await screen.findByRole("link", { name: "Download the full backup" }))
-    .toHaveAttribute("href", "/api/v1/takeover/snapshot/backup?reveal=1");
+    .toHaveAttribute("href", "/api/v1/takeover/snapshot/backup?reveal=1&job=7");
   expect(screen.getByText(/contain your old Wi-Fi passwords/)).toBeInTheDocument();
 });
 
@@ -1407,7 +1407,7 @@ test("the before-Amberwall downloads confirm before leaving the page, and declin
   show();
   const started = downloadSpy();
   const link = await screen.findByRole("link", { name: "Download the full backup" });
-  expect(link).toHaveAttribute("href", "/api/v1/takeover/snapshot/backup?reveal=1");
+  expect(link).toHaveAttribute("href", "/api/v1/takeover/snapshot/backup?reveal=1&job=7");
   // false: the event's default was prevented — a dialog cannot guard a
   // download that has already started, so the ask replaces the navigation.
   expect(fireEvent.click(link)).toBe(false);
@@ -1424,7 +1424,7 @@ test("the before-Amberwall downloads confirm before leaving the page, and declin
   fireEvent.click(link);
   await userEvent.click(await screen.findByRole("button", { name: "Download it" }));
   expect(started).toHaveLength(1);
-  expect(started[0].href).toBe("/api/v1/takeover/snapshot/backup?reveal=1");
+  expect(started[0].href).toBe("/api/v1/takeover/snapshot/backup?reveal=1&job=7");
   expect(started[0].download).toBe("");
 });
 
@@ -1930,18 +1930,23 @@ test.each([
 // remount. It closes the set-up first (P3), so a reload after Start again
 // stays at sign-in instead of showing the put-back card again.
 test("restored confirms the router is back the way it was, and Start again really starts again", async () => {
-  const posted: string[] = [];
-  mockTakeover({ active: true, state: "restored", step: "reset", classification: "restored",
+  const posted: { url: string; body: string }[] = [];
+  mockTakeover({ id: 7, active: true, state: "restored", step: "reset", classification: "restored",
     facts: preflight, messages: [{ step: "reset", status: "ok", message: "Your router was put back the way it was." }],
     needsPassword: false },
-    { onPost: (u) => { posted.push(u); return u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {}; } });
+    { onPost: (u, b) => {
+      posted.push({ url: u, body: b });
+      return u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {};
+    } });
   show();
   expect(await screen.findByRole("heading", { name: "Your router is back the way it was" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Start again" }));
   expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
   expect(screen.getByLabelText("Router address")).toBeInTheDocument();
-  // One request, the close: the wizard then resets itself to sign-in.
-  expect(posted).toEqual(["/api/v1/takeover/close"]);
+  // One request, the close: the wizard then resets itself to sign-in, naming
+  // the set-up it was showing.
+  expect(posted.map((p) => p.url)).toEqual(["/api/v1/takeover/close"]);
+  expect(JSON.parse(posted[0].body)).toEqual({ jobId: 7 });
 });
 
 test("Start again still opens sign-in when the close answers 404", async () => {
@@ -1960,7 +1965,7 @@ test("Start again still opens sign-in when the close answers 404", async () => {
 // ── P3: the failed card's way out, and its before-copy ─────────────────────
 
 const failedUnreachable = {
-  active: true, state: "failed", step: "wait", classification: "unreachable",
+  id: 7, active: true, state: "failed", step: "wait", classification: "unreachable",
   error: "The router is still not answering.", facts: preflight,
   messages: [{ step: "wait", status: "failed" }], needsPassword: false,
 };
@@ -1970,9 +1975,26 @@ const copiedUnreachable = {
   messages: [{ step: "snapshot", status: "ok" }],
 };
 
-test("a failed set-up can be closed, and the wizard opens on sign-in", async () => {
+test("the failure step's buttons name the set-up they are for", async () => {
+  const posted: { url: string; body: string }[] = [];
   mockTakeover(failedUnreachable, {
-    onPost: (u) => (u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {}),
+    onPost: (u, b) => { posted.push({ url: u, body: b }); return {}; },
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0].url).toBe("/api/v1/takeover/recover");
+  expect(JSON.parse(posted[0].body)).toEqual({ jobId: 7, action: "check" });
+});
+
+test("a failed set-up can be closed, and the wizard opens on sign-in", async () => {
+  let body = "";
+  mockTakeover(failedUnreachable, {
+    onPost: (u, b) => {
+      if (u.endsWith("/takeover/close")) body = b;
+      return u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {};
+    },
   });
   show();
   expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
@@ -1982,6 +2004,7 @@ test("a failed set-up can be closed, and the wizard opens on sign-in", async () 
   expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
   expect(screen.getByLabelText("Router address")).toBeInTheDocument();
   expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/close"]);
+  expect(JSON.parse(body)).toEqual({ jobId: 7 });
 });
 
 test("closing a set-up that is already closed still opens sign-in", async () => {
@@ -2012,6 +2035,59 @@ test("a close the server refuses keeps the card and says why", async () => {
   expect(said).toHaveAttribute("role", "alert");
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+});
+
+const jobChangedSentence =
+  "Nothing was done, because this page was out of date: its set-up has been closed, or a new one has started, " +
+  "perhaps in another window.";
+const newerSetUp = { ...failedUnreachable, id: 8, step: "verify", classification: "partial" };
+
+test("a page out of date says so when it closes, and shows the set-up as it is now", async () => {
+  let closed = false;
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => {
+      if (u.endsWith("/takeover/close")) {
+        closed = true;
+        return new Response(JSON.stringify({ error: jobChangedSentence, code: "job-changed" }), { status: 409 });
+      }
+      return {};
+    },
+    onGet: (u) => (closed && u.endsWith("/takeover") ? newerSetUp : undefined),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close this set-up" }));
+  expect(screen.getByRole("alertdialog", { name: "Close this set-up?" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close it" }));
+  const said = await screen.findByText(jobChangedSentence);
+  expect(said).toHaveAttribute("role", "alert");
+  expect(await screen.findByRole("heading", { name: "The set-up did not finish" })).toBeInTheDocument();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Router address")).not.toBeInTheDocument();
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/close"]);
+});
+
+test("a page out of date says so when it recovers, and shows the set-up as it is now", async () => {
+  let changed = false;
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => {
+      if (u.endsWith("/takeover/recover")) {
+        changed = true;
+        return new Response(JSON.stringify({ error: jobChangedSentence, code: "job-changed" }), { status: 409 });
+      }
+      return {};
+    },
+    onGet: (u) => (changed && u.endsWith("/takeover") ? newerSetUp : undefined),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  const said = await screen.findByText(jobChangedSentence);
+  expect(said).toHaveAttribute("role", "alert");
+  expect(await screen.findByRole("heading", { name: "The set-up did not finish" })).toBeInTheDocument();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Router address")).not.toBeInTheDocument();
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/recover"]);
 });
 
 test("Keep it open sends nothing", async () => {
@@ -2049,7 +2125,7 @@ test("the failed card offers the old settings as text, never the full backup", a
   const first = show();
   expect(await screen.findByRole("heading", { level: 3, name: "What your router had before" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Download the settings as text" }))
-    .toHaveAttribute("href", "/api/v1/takeover/snapshot/export?reveal=1");
+    .toHaveAttribute("href", "/api/v1/takeover/snapshot/export?reveal=1&job=7");
   expect(screen.queryByRole("link", { name: "Download the full backup" })).not.toBeInTheDocument();
   first.unmount();
   mockTakeover(failedUnreachable);

@@ -852,7 +852,8 @@ export const api = {
   rendered: () => req<{ script: string }>("GET", "/router/rendered"),
   routerExport: (reveal = false) =>
     req<{ export: string; revealed: boolean }>("GET", "/router/export" + (reveal ? "?reveal=1" : "")),
-  snapshotUrl: (which: "export" | "backup") => `/api/v1/takeover/snapshot/${which}?reveal=1`,
+  snapshotUrl: (which: "export" | "backup", job?: number) =>
+    `/api/v1/takeover/snapshot/${which}?reveal=1` + (job !== undefined && job > 0 ? `&job=${job}` : ""),
   ssidShare: (key: string, reveal = false) =>
     req<SSIDShare>("GET", `/network/ssids/${key}/share` + (reveal ? "?reveal=1" : "")),
   // ?overrides=include asks for the pause and resume versions the list leaves
@@ -931,8 +932,11 @@ export const api = {
   confirmTakeover: (phrase: string, wifiAcknowledged: boolean, password?: string) =>
     req<{ started: boolean }>("POST", "/takeover/confirm",
       password ? { phrase, wifiAcknowledged, password } : { phrase, wifiAcknowledged }),
-  recoverTakeover: (action: "restore" | "retry" | "check" | "finish", password?: string) =>
-    req<TakeoverStatus>("POST", "/takeover/recover", password ? { action, password } : { action }),
+  // jobId is the set-up the page shows (status.id), and the server refuses
+  // any other with 409 job-changed.
+  recoverTakeover: (jobId: number, action: "restore" | "retry" | "check" | "finish", password?: string) =>
+    req<TakeoverStatus>("POST", "/takeover/recover",
+      password ? { jobId, action, password } : { jobId, action }),
   // The first screen's tick, posted before any way on for an untested model
   // (Any MikroTik spec D3). No body; the answer is the Status, carrying the
   // tick in the facts.
@@ -940,8 +944,9 @@ export const api = {
   abandonTakeover: () => req<void>("DELETE", "/takeover"),
   // P3: hide a failed or put-back set-up, keeping its credentials and its
   // before-copy. 204 when closed, 404 when there is no set-up, 409 when it
-  // has not ended.
-  closeTakeover: () => req<void>("POST", "/takeover/close"),
+  // has not ended. jobId is the set-up the page shows (status.id), and the
+  // server refuses any other with 409 job-changed.
+  closeTakeover: (jobId: number) => req<void>("POST", "/takeover/close", { jobId }),
   audit: () => req<AuditReport>("GET", "/audit"),
   checkAudit: () => req<AuditReport>("POST", "/audit/check"),
   fixAudit: (id: string) => req<AuditFixResult>("POST", `/audit/fix/${id}`),
