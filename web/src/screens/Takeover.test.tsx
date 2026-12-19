@@ -2090,6 +2090,22 @@ test("a page out of date says so when it recovers, and shows the set-up as it is
   expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/recover"]);
 });
 
+test("a page out of date that cannot read the set-up now still lets go of the old one", async () => {
+  const readError = { error: "The current set-up could not be read." };
+  mockTakeover(failedUnreachable, {
+    onPost: () => new Response(JSON.stringify({ error: jobChangedSentence, code: "job-changed" }), { status: 409 }),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  answerWith("GET /api/v1/takeover", 500, readError);
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  expect(await screen.findByLabelText("Router address")).toBeInTheDocument();
+  const said = await screen.findByText(readError.error);
+  expect(said).toHaveAttribute("role", "alert");
+  expect(screen.queryByRole("heading", { name: "The router has not come back" })).not.toBeInTheDocument();
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/recover"]);
+});
+
 test("Keep it open sends nothing", async () => {
   mockTakeover(failedUnreachable);
   show();
