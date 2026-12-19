@@ -144,28 +144,29 @@ func TestFormatIsPlainLanguage(t *testing.T) {
 func TestTheApplyFailedPushSaysOnlyWhatIsKnown(t *testing.T) {
 	const didNotWork = "A change to your router did not work"
 	const said = "the router was not healthy after the change: router answers (the router did not answer)"
+	const saidInBody = "The router was not healthy after the change: router answers (the router did not answer)"
 	for _, c := range []struct {
 		name, outcome, restoreAt string
 		title, body              string
 	}{
-		{"put back", "put-back", "", didNotWork, "Amberwall undid it. " + said},
+		{"put back", "put-back", "", didNotWork, "Amberwall undid it. " + saidInBody},
 		{"restarted", "restarted", "", "Your router restarted during a change",
-			"It may have kept part of the change. Try the change again in Amberwall to finish it. " + said},
-		{"unconfirmed", "unconfirmed", "", didNotWork, "Amberwall could not confirm your router was put back. " + said},
+			"It may have kept part of the change. Try the change again in Amberwall to finish it. " + saidInBody},
+		{"unconfirmed", "unconfirmed", "", didNotWork, "Amberwall could not confirm your router was put back. " + saidInBody},
 		{"scheduled", "scheduled", "2026-11-08T21:30:00+05:30", didNotWork,
-			"Your router will put it back at 21:30 by restarting with the settings it had before. " + said},
+			"Your router will put it back at 21:30 by restarting with the settings it had before. " + saidInBody},
 		{"scheduled with no time", "scheduled", "", didNotWork,
-			"Your router will put it back by restarting with the settings it had before. " + said},
+			"Your router will put it back by restarting with the settings it had before. " + saidInBody},
 		{"unprotected", "unprotected", "", didNotWork,
-			"It was made without protection, so your router keeps whatever part of it went through. " + said},
-		{"not started", "not-started", "", "A change to your router could not start", "Nothing was changed. " + said},
+			"It was made without protection, so your router keeps whatever part of it went through. " + saidInBody},
+		{"not started", "not-started", "", "A change to your router could not start", "Nothing was changed. " + saidInBody},
 		{"release failed", "release-failed", "", didNotWork,
-			"It passed its checks, but Amberwall could not finish keeping it, so your router may undo it by itself. " + said},
+			"It passed its checks, but Amberwall could not finish keeping it, so your router may undo it by itself. " + saidInBody},
 		{"release failed with the restore still armed", "release-failed", "2026-11-08T21:30:00+05:30", didNotWork,
 			"It passed its checks, but Amberwall could not finish keeping it, so your router may put it back at 21:30 " +
-				"by restarting with the settings it had before. " + said},
-		{"nothing sent", "nothing-sent", "", didNotWork, "Nothing was sent; your router failed its health check. " + said},
-		{"no outcome", "", "", didNotWork, said},
+				"by restarting with the settings it had before. " + saidInBody},
+		{"nothing sent", "nothing-sent", "", didNotWork, "Nothing was sent; your router failed its health check. " + saidInBody},
+		{"no outcome", "", "", didNotWork, saidInBody},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fields := map[string]string{"outcome": c.outcome, "error": said}

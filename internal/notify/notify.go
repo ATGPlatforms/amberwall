@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Mode says what a channel does with an alarm type.
@@ -298,7 +300,17 @@ func applyFailedWords(fields map[string]string) (title, body string) {
 				t.Format("15:04") + " by restarting with the settings it had before."
 		}
 	}
-	return title, strings.TrimSpace(said + " " + fields["error"])
+	return title, strings.TrimSpace(said + " " + capitalFirst(fields["error"]))
+}
+
+// capitalFirst upper-cases the first rune of s: an error from below starts in
+// lower case, and the push puts it after a full stop (P10, bench 2).
+func capitalFirst(s string) string {
+	if s == "" {
+		return ""
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
 }
 
 // minFragmentLen is the shortest userinfo/path fragment redactionNeedles

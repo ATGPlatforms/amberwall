@@ -309,7 +309,8 @@ func TestAChangeWithNothingToSendThatFailsItsCheckSaysNothingWasSent(t *testing.
 		t.Fatalf("%d apply_failed alarms raised, want 1", len(raised))
 	}
 	fields, push := pushOf(t, raised[0])
-	const wantTitle, wantBody = "A change to your router did not work", "Nothing was sent; your router failed its health check. " + wantErr
+	const wantTitle = "A change to your router did not work"
+	const wantBody = "Nothing was sent; your router failed its health check. The router was not healthy: router answers (the router did not answer)"
 	if fields["outcome"] != string(OutcomeNothingSent) || push.Title != wantTitle || push.Body != wantBody {
 		t.Errorf("push = outcome %q, %q / %q; want %q, %q / %q", fields["outcome"], push.Title, push.Body,
 			OutcomeNothingSent, wantTitle, wantBody)
@@ -1809,7 +1810,7 @@ func TestAChangeCutShortByARestartSaysTheRouterRestarted(t *testing.T) {
 		t.Errorf("the alarm's outcome = %q, want restarted", fields["outcome"])
 	}
 	const wantBody = "It may have kept part of the change. Try the change again in Amberwall to finish it. " +
-		"the router was not healthy after the change: router answers (the router did not answer)"
+		"The router was not healthy after the change: router answers (the router did not answer)"
 	if push.Title != "Your router restarted during a change" || push.Body != wantBody {
 		t.Errorf("push = %q / %q, want %q / %q", push.Title, push.Body, "Your router restarted during a change", wantBody)
 	}
@@ -1866,7 +1867,7 @@ func TestAChangeUnderTheScheduledRestoreSaysWhenTheRouterPutsItBack(t *testing.T
 		t.Errorf("the alarm's outcome and restore time = %q, %q", fields["outcome"], fields["restoreAt"])
 	}
 	const wantBody = "Your router will put it back at 21:30 by restarting with the settings it had before. " +
-		"the router was not healthy after the change: internet route (the router has no route to the internet)"
+		"The router was not healthy after the change: internet route (the router has no route to the internet)"
 	if push.Title != "A change to your router did not work" || push.Body != wantBody {
 		t.Errorf("push = %q / %q, want the default title / %q", push.Title, push.Body, wantBody)
 	}
@@ -1902,7 +1903,7 @@ func TestAnApplyThatCannotReachTheRouterSaysNothingWasChanged(t *testing.T) {
 		t.Fatalf("%d apply_failed alarms raised, want 1", len(raised))
 	}
 	if _, push := pushOf(t, raised[0]); push.Title != "A change to your router could not start" ||
-		push.Body != "Nothing was changed. the router's address could not be read" {
+		push.Body != "Nothing was changed. The router's address could not be read" {
 		t.Errorf("push = %q / %q", push.Title, push.Body)
 	}
 }
