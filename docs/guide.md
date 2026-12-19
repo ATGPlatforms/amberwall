@@ -194,6 +194,8 @@ To start the set-up:
 2. Type `take over` in the box that asks for it. Capitals don't matter.
 3. Press **Set up my router**.
 
+If the router had no internet address when you signed in, **Set up my router** looks at its internet side again first. If another router on its internet cable now uses the same addresses as one of your networks, nothing on your router changes: the wizard goes back to **Your network** and says which range to change. Choose another under **More settings**, as [Sign in to the router](#sign-in-to-the-router) describes, then press **Continue** again.
+
 If more than half an hour has passed since Amberwall prepared the set-up, it won't start, and says "This review has expired. Check it again." Press **Check it again**, then **Set up my router**. If you reload the page instead, the wizard is back at **Your network**: press **Continue** again.
 
 ### While it sets up
@@ -239,7 +241,7 @@ If a stage fails, the wizard says what happened under one of these titles, with 
 - "The set-up did not finish": the router was cleared, and only part of the new configuration took. **Put back what you had**, then **Start again** to change the setting the step names. **Try again** runs the same settings again.
 - "Your router is set up, but Amberwall has not checked it yet": **Finish setting up** runs the checks again and saves the settings, without resetting anything. **Put back what you had** and **Try again** are there too.
 - "The router was cleared but not set up": the router is back on its factory settings, and the copy of your old settings is still on it. Type its admin password if the step asks for it, and **Try again**.
-- "The router has not come back": give it another minute, then press **Check again**. If it stays silent, see [Recovery](#recovery). If the step says the computer running Amberwall still has its old address, don't reset the router: it is probably fine. Unplug the computer's network cable for ten seconds, put its new address in `.env` as `AW_BIND_ADDR` (see [Choosing the address](#choosing-the-address)), run `docker compose up -d`, open Amberwall at the new address, and press **Check again**.
+- "The router has not come back": give it another minute, then press **Check again**. If it stays silent, see [Recovery](#recovery). If the step says the computer running Amberwall still has its old address, don't reset the router: it is probably fine. Unplug the computer's network cable for ten seconds, put its new address in `.env` as `AW_BIND_ADDR` (see [Choosing the address](#choosing-the-address)), run `docker compose up -d`, open Amberwall at the new address, and press **Check again**. If the step says the router's internet cable may go to another router that uses the same addresses, don't reset the router. Unplug its internet cable, wait ten seconds, and press **Check again**. When Amberwall reaches the router, press **Put back what you had** if the step offers it, then **Start again**; otherwise press **Close this set-up**. Then sign in again with the cable still out, choose another range under **More settings**, as [Sign in to the router](#sign-in-to-the-router) describes, and plug the cable back in when the router restarts during the set-up.
 - "Amberwall stopped the set-up": the step says why. **Try again**.
 - "Your router is back the way it was": **Put back what you had** has worked. **Start again** begins a new set-up.
 

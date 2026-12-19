@@ -124,9 +124,10 @@ type Status struct {
 	// this set-up would be.
 	RouterCleared bool `json:"routerCleared,omitempty"`
 	// CutOff says the reset cuts this set-up's computer off from the router
-	// by design: it was on the Wi-Fi the reset replaces, or the settings move
-	// its network off its address. An unreachable ending's error is then the
-	// household's sentence (cutOffMessage).
+	// by design: it was on the Wi-Fi the reset replaces, the settings move
+	// its network off its address, or another router on the internet cable
+	// uses the same range as the main network (P7). An unreachable ending's
+	// error is then the household's sentence (cutOffMessage).
 	CutOff bool `json:"cutOff,omitempty"`
 }
 

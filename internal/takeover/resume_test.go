@@ -2,6 +2,7 @@ package takeover
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -539,6 +540,19 @@ func TestAResetTheRouterRefusesForgetsTheLoginToo(t *testing.T) {
 	// leaves behind asks for the password rather than claiming one is held.
 	ctx := context.Background()
 	j, srv, _ := reviewedJob(t)
+	// Sign-in saw the router's upstream, so the admin dial Confirm makes is
+	// the reset's own, which is what this test is about.
+	job := mustActive(t, j)
+	pf, _ := preflightOf(&job)
+	pf.Host.UpstreamSubnet = "192.168.1.0/24"
+	facts, err := json.Marshal(pf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.Facts = facts
+	if _, err := j.cfg.Store.Takeover.Put(ctx, job); err != nil {
+		t.Fatal(err)
+	}
 	j.forgetAdminPasswordForTest()
 	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "not-the-one", false); err != nil {
 		t.Fatal(err)

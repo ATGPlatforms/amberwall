@@ -109,15 +109,21 @@ func readInterfaces(ctx context.Context, s *routeros.SSH) (*routeros.Facts, erro
 // cutOffMessage is classify's sentence for a router that went quiet because
 // the reset cut the computer running Amberwall off from it by design: the
 // settings move that computer's network off its address (renumberMessage),
-// or the computer was on the Wi-Fi the reset replaced (rejoinMessage). A
-// computer on the Wi-Fi whose network moves as well needs a new address
-// either way, so the renumber sentence comes first. ok is false when neither
-// applies, and Status.CutOff is ok.
+// the computer was on the Wi-Fi the reset replaced (rejoinMessage), or another
+// router on the internet cable uses the same range as the main network
+// (upstreamClashMessage, P7). A computer on the Wi-Fi whose network moves as
+// well needs a new address either way, so the renumber sentence comes first.
+// The clash comes last: renumbering and rejoining the Wi-Fi are the common
+// causes, and their sentences already send the household to the same section
+// of the guide. ok is false when none applies, and Status.CutOff is ok.
 func cutOffMessage(job *store.TakeoverJob) (string, bool) {
 	if msg, ok := renumberMessage(job); ok {
 		return msg, true
 	}
-	return rejoinMessage(job)
+	if msg, ok := rejoinMessage(job); ok {
+		return msg, true
+	}
+	return upstreamClashMessage(job)
 }
 
 // rejoinMessage is classify's sentence for a job whose computer was on the
