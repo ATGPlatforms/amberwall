@@ -247,6 +247,8 @@ If a stage fails, the wizard says what happened under one of these titles, with 
 
 **Try again** prepares the new configuration again, and takes you back to **Ready to set up your router** to confirm. It never replaces the copy of your old settings, which stays the way back. If the router had already been cleared, that step has no **Stop this set-up** (see [Taking over your router](#taking-over-your-router)): press **Set up my router**.
 
+**Close this set-up** is on every one of these steps except "Your router is back the way it was". It changes nothing on your router: Amberwall stops showing the set-up, and the wizard opens on its first step again. If the step offers **Download the settings as text**, save the copy of your router's old settings first if you might want it. It holds your old Wi-Fi passwords, so keep it somewhere safe. On "Your router is back the way it was", **Start again** closes the set-up for you.
+
 If Amberwall has restarted since it last signed in to the router, the step that stopped may ask for the router's admin password, and so may **Ready to set up your router** after **Try again**. Type it under **Router admin password**.
 
 For anything else, see [Recovery](#recovery).

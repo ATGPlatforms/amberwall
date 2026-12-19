@@ -287,7 +287,7 @@ const MIN_CONTROLS: Record<string, number> = {
 // settings but was never checked (launch-safety spec T1), walked the way the
 // loop below walks a route. routes.ts holds one entry per path, and
 // /takeover's is the review step, so this state has a case of its own. The
-// floor is exact: the three controls the step offers, in their order.
+// floor is exact: the four controls the step offers, in their order.
 const takeoverUnchecked: RouteDef = {
   route: "/takeover",
   label: "Take-over, set up but not checked yet",
@@ -300,7 +300,7 @@ test(`focus sweep: ${takeoverUnchecked.label}`, async ({ page }) => {
   await arrive(page, takeoverUnchecked, null);
   const base = await enumerate(page);
   baselines[takeoverUnchecked.route] = new Set(base.map((e) => `${e.ctrl.kind}\u0000${e.ctrl.name}`));
-  expect(base.map((e) => e.ctrl.name)).toEqual(["Finish setting up", "Put back what you had", "Try again"]);
+  expect(base.map((e) => e.ctrl.name)).toEqual(["Finish setting up", "Put back what you had", "Try again", "Close this set-up"]);
   for (const { ctrl } of base) await runControl(page, takeoverUnchecked, ctrl, failures, null);
   expect(
     failures,

@@ -938,6 +938,10 @@ export const api = {
   // tick in the facts.
   acceptUntested: () => req<TakeoverStatus>("POST", "/takeover/accept-untested"),
   abandonTakeover: () => req<void>("DELETE", "/takeover"),
+  // P3: hide a failed or put-back set-up, keeping its credentials and its
+  // before-copy. 204 when closed, 404 when there is no set-up, 409 when it
+  // has not ended.
+  closeTakeover: () => req<void>("POST", "/takeover/close"),
   audit: () => req<AuditReport>("GET", "/audit"),
   checkAudit: () => req<AuditReport>("POST", "/audit/check"),
   fixAudit: (id: string) => req<AuditFixResult>("POST", `/audit/fix/${id}`),

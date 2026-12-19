@@ -674,6 +674,8 @@ export async function mockAPI(page: Page, opts: { loggedIn: boolean }) {
     if (path === "/takeover" && method === "DELETE") {
       return route.fulfill({ status: 204, body: "" });
     }
+    // P3's "Close this set-up": handleTakeoverClose answers 204 with no body.
+    if (path === "/takeover/close" && method === "POST") return route.fulfill({ status: 204, body: "" });
     // A job already at "preflight" with a blocker-free facts/intent pair, so
     // the Takeover axe scan covers the populated "What we found" card, not
     // the empty sign-in screen.
