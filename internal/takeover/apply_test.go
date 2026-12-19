@@ -1121,7 +1121,7 @@ func TestAClashThatCutsTheRouterOffSaysToUnplugItsInternetCable(t *testing.T) {
 		t.Errorf("job = step %s, classification %q, cutOff %v, error %q; want the wait step, unreachable, cut off, %q",
 			st.Step, st.Classification, st.CutOff, st.Error, want)
 	}
-	got, err := j.Recover(ctx, "ajay", "check", "")
+	got, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1415,7 +1415,7 @@ func TestAbandonRefusesOnceAnEarlierAttemptClearedTheRouter(t *testing.T) {
 	ctx := context.Background()
 	j, srv, _ := failedTakeover(t)
 	srv.Exec = routerConsoleExec(srv) // the console answers normally again
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	before := mustActive(t, j)
@@ -1491,7 +1491,7 @@ func TestAbandonStillStopsARetryWhoseResetWasRefused(t *testing.T) {
 	}
 	srv.Exec = routerConsoleExec(srv)
 	// finish dropped the password the user typed, so the retry is given it.
-	if _, err := j.Recover(ctx, "ajay", "retry", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	st, err := j.Status(ctx)

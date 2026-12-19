@@ -662,7 +662,7 @@ func TestRetryAfterTheVersionWasRecordedRecordsAgain(t *testing.T) {
 	}
 
 	j := jobOver(t, st)
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	// The credentials this attempt made, read while the row still holds them.

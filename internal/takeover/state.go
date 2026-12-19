@@ -214,8 +214,14 @@ type Progress struct {
 // itself got wrong, 404 for "there is nothing to act on", 409 for state the
 // request cannot satisfy right now.
 var (
-	ErrJobActive    = errors.New("takeover: a set-up is already in progress")
-	ErrNoJob        = errors.New("takeover: there is no set-up in progress")
+	ErrJobActive = errors.New("takeover: a set-up is already in progress")
+	ErrNoJob     = errors.New("takeover: there is no set-up in progress")
+	// ErrJobChanged refuses a request for a set-up that is no longer the
+	// current one, because the page that sent it was out of date. Close,
+	// Recover and Snapshot name the set-up they act on (the review of #17,
+	// A2), and a request for any other is refused before anything is done.
+	// The API answers 409 with its own sentence and the code job-changed.
+	ErrJobChanged   = errors.New("takeover: that set-up is no longer the current one")
 	ErrWrongState   = errors.New("takeover: that step cannot run yet")
 	ErrWrongPhrase  = errors.New("takeover: type the confirmation phrase exactly")
 	ErrNeedPassword = errors.New("takeover: the router's admin password is needed again")

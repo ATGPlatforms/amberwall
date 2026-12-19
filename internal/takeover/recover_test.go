@@ -14,6 +14,7 @@ import (
 
 	"github.com/ATGPlatforms/amberwall/internal/reconcile"
 	"github.com/ATGPlatforms/amberwall/internal/routeros"
+	"github.com/ATGPlatforms/amberwall/internal/routeros/sshtest"
 	"github.com/ATGPlatforms/amberwall/internal/store"
 )
 
@@ -25,7 +26,7 @@ func TestRestoreLoadsTheOnRouterBackupAndEndsRestored(t *testing.T) {
 	ctx := context.Background()
 	j, srv, res := failedTakeover(t) // ends in partial
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	// With the password the snapshot saved the copy with, quoted as the save
@@ -70,7 +71,7 @@ func TestARestoreOfACopySavedWithNoPasswordLoadsItWithAnEmptyOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	if want := `/system/backup load name=` + res.Backup + ` password=""`; !ranOn(srv, want) {
@@ -98,7 +99,7 @@ func TestARestoreAfterTheHandOverLoadsTheCopyWithThePasswordInSettings(t *testin
 		t.Fatal(err)
 	}
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	if want := `/system/backup load name=` + res.Backup + ` password=` + routeros.Quote(password); !ranOn(srv, want) {
@@ -116,7 +117,7 @@ func TestARestoreThatDidNotTakeEndsFailedWithTheCredentialsKept(t *testing.T) {
 	ctx := context.Background()
 	j, _, _ := failedTakeover(t) // its console never stops answering as amberwall
 	sealed := lastJob(t, j).Creds
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	st := waitForFinish(t, j, StateFailed)
@@ -142,7 +143,7 @@ func TestRestoreNeedsTheAdminPasswordAndSaysSo(t *testing.T) {
 	ctx := context.Background()
 	j, srv, _ := failedTakeover(t)
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", ""); !errors.Is(err, ErrNeedPassword) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", ""); !errors.Is(err, ErrNeedPassword) {
 		t.Fatalf("restore = %v, want ErrNeedPassword", err)
 	}
 	if st, _ := j.Status(ctx); !st.NeedsPassword {
@@ -153,7 +154,7 @@ func TestRestoreNeedsTheAdminPasswordAndSaysSo(t *testing.T) {
 		t.Fatal("a refused restore must not have touched the router")
 	}
 	// And supplying it lets the same restore through.
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -178,7 +179,7 @@ func TestRestoreLooksForTheRouterWhereItWasBeforeAmberwall(t *testing.T) {
 	}
 	putBack(srv)
 	dialedBefore := len(j.dialedHostsForTest())
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -201,7 +202,7 @@ func TestPutBackLoadsTheBackupWhereTheRouterIsLookedFor(t *testing.T) {
 	job := lastJob(t, j)
 	putBack(srv)
 	before := len(j.dialedHostsForTest())
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -228,11 +229,11 @@ func TestRestoreIsRefusedOnAJobThatNeverTouchedTheRouter(t *testing.T) {
 	if _, err := j.Review(ctx, "ajay", ""); err == nil {
 		t.Fatal("expected the snapshot to fail")
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); !errors.Is(err, ErrWrongState) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); !errors.Is(err, ErrWrongState) {
 		t.Fatalf("restore = %v, want ErrWrongState", err)
 	}
 	// "Try again" is what that screen offers instead, and it still works.
-	if _, err := j.Recover(ctx, "ajay", "check", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "check", ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -248,7 +249,7 @@ func TestRestoreIsRefusedWithNoBackup(t *testing.T) {
 	if _, err := j.cfg.Store.Takeover.Put(ctx, job); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); !errors.Is(err, ErrNoBackup) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); !errors.Is(err, ErrNoBackup) {
 		t.Fatalf("restore = %v, want ErrNoBackup", err)
 	}
 }
@@ -259,7 +260,7 @@ func TestRetryReRunsFromStepThreeWithTheSameIntent(t *testing.T) {
 	firstCreds := lastJob(t, j).Creds
 	firstKey, _ := srv.File(SSHPublicKeyName)
 	srv.Exec = routerConsoleExec(srv) // the console answers normally again
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	after, err := j.Status(ctx)
@@ -314,7 +315,7 @@ func TestRetryNeedsTheAdminPasswordAgainWhenTheServiceUserDoesNotAnswer(t *testi
 		t.Fatalf("classification = %q, want factory-defaults first", st.Classification)
 	}
 	j.forgetAdminPasswordForTest()
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); !errors.Is(err, ErrNeedPassword) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); !errors.Is(err, ErrNeedPassword) {
 		t.Fatalf("retry = %v, want ErrNeedPassword", err)
 	}
 	st, err := j.Status(ctx)
@@ -331,7 +332,7 @@ func TestRetryNeedsTheAdminPasswordAgainWhenTheServiceUserDoesNotAnswer(t *testi
 	}
 	// Supplying it — the recover route's own password field — lets it through.
 	srv.Exec = routerConsoleExec(srv)
-	if _, err := j.Recover(ctx, "ajay", "retry", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", "pw"); err != nil {
 		t.Fatalf("retry after re-authenticating: %v", err)
 	}
 	if st, _ := j.Status(ctx); st.State != StateReviewed {
@@ -350,7 +351,7 @@ func TestTryAgainSignsInWhereTheKeyAnswered(t *testing.T) {
 	job := lastJob(t, j)
 	silentAt(job.Gateway)(&j.cfg)
 	before := len(j.dialedHostsForTest())
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := j.Status(ctx); st.State != StateReviewed {
@@ -389,7 +390,7 @@ func TestTryAgainArmsTheFirstAddressWhenTheKeyAnswersNowhere(t *testing.T) {
 	j, _, _ := failedTakeover(t)
 	job := lastJob(t, j)
 	j.cfg.DialSSH = silentDial
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err == nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err == nil {
 		t.Fatal("a review that reaches nothing must fail")
 	}
 	got, ok := j.signIn()
@@ -420,7 +421,7 @@ func TestTryAgainAsksTheRouterBeforeItTakesTheJob(t *testing.T) {
 		}
 		return dial(ctx, sc)
 	}
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	if !asked.Load() || !free.Load() {
@@ -446,7 +447,7 @@ func TestARestartAfterTryAgainStillSignsInWithThePreviousSet(t *testing.T) {
 		}
 		return inner(cmd)
 	}
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	restarted := New(j.cfg)
@@ -495,7 +496,7 @@ func TestARefusedResetAfterTryAgainKeepsTheSetTheRouterTakes(t *testing.T) {
 				}
 				return inner(cmd)
 			}
-			if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+			if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 				t.Fatal(err)
 			}
 			if !tc.refuse {
@@ -524,7 +525,7 @@ func TestARefusedResetAfterTryAgainKeepsTheSetTheRouterTakes(t *testing.T) {
 			if !sameKey(offered, first.SSHPublicKey) {
 				t.Errorf("the set-up file came off signed in with %q, want the key from before the retry", offered)
 			}
-			if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+			if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 				t.Errorf("Try again after that = %v, want it to need no password", err)
 			}
 		})
@@ -624,7 +625,7 @@ func TestEveryAddressRefusingThePreviousSetDropsIt(t *testing.T) {
 				return current(ctx, sc)
 			}
 			before := len(j.dialedHostsForTest())
-			st, err := j.Recover(ctx, "ajay", "check", "")
+			st, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -650,7 +651,7 @@ func TestARefusedPreviousSetAsksForThePasswordAgain(t *testing.T) {
 	ctx := context.Background()
 	j, _, _ := failedTakeover(t)
 	j.cfg.DialSSH = refusingAt(t)
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); !errors.Is(err, ErrNeedPassword) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); !errors.Is(err, ErrNeedPassword) {
 		t.Fatalf("retry = %v, want ErrNeedPassword", err)
 	}
 	job := lastJob(t, j)
@@ -682,7 +683,7 @@ func TestTryAgainWithTwoSetsAndNoAnswerIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); !errors.Is(err, ErrNotAnsweringYet) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); !errors.Is(err, ErrNotAnsweringYet) {
 		t.Fatalf("retry = %v, want ErrNotAnsweringYet", err)
 	}
 	after, err := j.cfg.Store.RawDumpForTest(ctx)
@@ -725,7 +726,7 @@ func TestTryAgainKeepsWhicheverSetAnswered(t *testing.T) {
 			takesOnly(t, want.SSHPrivateKeyPEM)(&j.cfg)
 			silentAt(gone)(&j.cfg)
 			before := len(j.dialedHostsForTest())
-			if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+			if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 				t.Fatal(err)
 			}
 			kept := lastJob(t, j)
@@ -763,7 +764,7 @@ func TestAReviewAfterARestartSignsInWithThePreviousSet(t *testing.T) {
 	j, srv, _ := failedTakeover(t)
 	first := lastJob(t, j).Creds
 	srv.Exec = routerConsoleExec(srv)
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}
 	job := lastJob(t, j)
@@ -803,7 +804,7 @@ func TestPutBackSignsInWithWhicheverSetTheRouterTakes(t *testing.T) {
 	prev := holdingBothSets(t, j.cfg.Store, lastJob(t, j).RouterHost)
 	takesOnly(t, prev.SSHPrivateKeyPEM)(&j.cfg)
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	_, password := savedBackup(t, srv)
@@ -832,7 +833,7 @@ func TestPutBackNeedsOnlyTheKeyOnceAdminHasAmberwallsPassword(t *testing.T) {
 		return loading(cmd)
 	}
 	srv.SetKeyOnly(true)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	_, password := savedBackup(t, srv)
@@ -853,7 +854,7 @@ func TestTryAgainNeedsOnlyTheKeyOnceAdminHasAmberwallsPassword(t *testing.T) {
 	first := lastJob(t, j).Creds
 	srv.Exec = routerConsoleExec(srv) // the console answers normally again
 	srv.SetKeyOnly(true)
-	if _, err := j.Recover(ctx, "ajay", "retry", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := j.Status(ctx); st.State != StateReviewed {
@@ -893,7 +894,7 @@ func TestCheckReclassifiesAndChangesNothingButTheSetUpFile(t *testing.T) {
 	// A re-check on a router that is still not answering makes one dial, and
 	// must not claim the five minutes step 5 spent: the user pressed a button
 	// and got an answer straight back.
-	again, err := j.Recover(ctx, "ajay", "check", "")
+	again, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -908,7 +909,7 @@ func TestCheckReclassifiesAndChangesNothingButTheSetUpFile(t *testing.T) {
 	revived.Exec = partialTakeoverConsole(revived)
 	j.redirectSSHForTest(revived)
 	before := len(srv.Commands())
-	st, err := j.Recover(ctx, "ajay", "check", "")
+	st, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -958,7 +959,7 @@ func TestFinishSettingUpRunsEveryStepAfterTheReset(t *testing.T) {
 	srv, _ := routerConsole(t)
 	srv.Exec = afterResetConsole(srv)
 	j := jobOverWithSSH(t, st, srv)
-	got, err := j.Recover(ctx, "ajay", "finish", "")
+	got, err := j.Recover(ctx, "ajay", currentID(t, j), "finish", "")
 	if err != nil {
 		t.Fatalf("Finish setting up = %v", err)
 	}
@@ -1016,7 +1017,7 @@ func TestFinishSettingUpIsRefusedUnlessTheJobIsAFailedUncheckedOne(t *testing.T)
 			t.Fatal(err)
 		}
 		j := jobOver(t, st)
-		if _, err := j.Recover(ctx, "ajay", "finish", ""); !errors.Is(err, ErrWrongState) {
+		if _, err := j.Recover(ctx, "ajay", currentID(t, j), "finish", ""); !errors.Is(err, ErrWrongState) {
 			t.Errorf("%s %s: Finish setting up = %v, want ErrWrongState", tc.state, tc.class, err)
 		}
 		if dialled := j.dialedHostsForTest(); len(dialled) != 0 {
@@ -1077,7 +1078,7 @@ func TestFinishSettingUpHoldsTheApplyLock(t *testing.T) {
 	j := jobOverWithSSH(t, st, srv)
 	job := jobIn(t, st)
 	silentAt(job.Gateway)(&j.cfg)
-	if _, err := j.Recover(ctx, "ajay", "finish", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "finish", ""); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -1128,7 +1129,7 @@ func TestAFailedVerifyWhoseRouterThenPassesEndsDoneAfterFinish(t *testing.T) {
 	if _, err := f.Add(ctx, "ip/dhcp-server", map[string]string{"name": "aw-dhcp-main", "disabled": "false"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.Recover(ctx, "ajay", "finish", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "finish", ""); err != nil {
 		t.Fatal(err)
 	}
 	done := waitForFinish(t, j, StateDone)
@@ -1207,7 +1208,7 @@ func TestAnInternetAddressAfterTheWaitEndsDoneAfterFinish(t *testing.T) {
 	if _, err := f.Add(ctx, "ip/address", map[string]string{"interface": "ether1", "address": "10.73.31.114/24"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.Recover(ctx, "ajay", "finish", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "finish", ""); err != nil {
 		t.Fatal(err)
 	}
 	done := waitForFinish(t, j, StateDone)
@@ -1295,7 +1296,8 @@ func TestUncheckedNeedsAllFiveConditions(t *testing.T) {
 				}
 				return inner(cmd)
 			}
-			got, err := jobOverWithSSH(t, st, srv).Recover(ctx, "ajay", "check", "")
+			j := jobOverWithSSH(t, st, srv)
+			got, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1336,7 +1338,8 @@ func TestCheckAgainThatFindsUncheckedClearsTheOldSentence(t *testing.T) {
 		if _, err := st.Takeover.Put(ctx, job); err != nil {
 			t.Fatal(err)
 		}
-		got, err := jobOver(t, st).Recover(ctx, "ajay", "check", "")
+		j := jobOver(t, st)
+		got, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1367,7 +1370,7 @@ func TestAnUncheckedJobCanStillBePutBackOrTriedAgain(t *testing.T) {
 func TestRecoverRejectsAnUnknownAction(t *testing.T) {
 	ctx := context.Background()
 	j, _, _ := failedTakeover(t)
-	_, err := j.Recover(ctx, "ajay", "reboot", "")
+	_, err := j.Recover(ctx, "ajay", currentID(t, j), "reboot", "")
 	if !errors.Is(err, ErrUnknownAction) {
 		t.Fatalf("recover = %v; only restore, retry, check and finish exist — nothing here reboots the "+
 			"router unasked (design decision D4)", err)
@@ -1390,7 +1393,7 @@ func TestRecoverIsRefusedWhileTheJobIsStillRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"restore", "retry", "check", "finish"} {
-		if _, err := j.Recover(ctx, "ajay", action, ""); !errors.Is(err, ErrWrongState) {
+		if _, err := j.Recover(ctx, "ajay", currentID(t, j), action, ""); !errors.Is(err, ErrWrongState) {
 			t.Errorf("%s = %v, want ErrWrongState", action, err)
 		}
 	}
@@ -1407,7 +1410,7 @@ func TestRecoverIsRefusedForATakeoverThatWorked(t *testing.T) {
 	}
 	waitForFinish(t, j, StateDone)
 	for _, action := range []string{"restore", "retry", "check", "finish"} {
-		if _, err := j.Recover(ctx, "ajay", action, ""); !errors.Is(err, ErrWrongState) {
+		if _, err := j.Recover(ctx, "ajay", currentID(t, j), action, ""); !errors.Is(err, ErrWrongState) {
 			t.Errorf("%s = %v, want ErrWrongState", action, err)
 		}
 	}
@@ -1424,7 +1427,7 @@ func TestRecoverAfterADisconnectIsNoJob(t *testing.T) {
 	}
 	j := jobOver(t, st)
 	for _, action := range []string{"restore", "retry", "check", "finish"} {
-		if _, err := j.Recover(ctx, "ajay", action, ""); !errors.Is(err, ErrNoJob) {
+		if _, err := j.Recover(ctx, "ajay", currentID(t, j), action, ""); !errors.Is(err, ErrNoJob) {
 			t.Errorf("%s after a Disconnect = %v, want ErrNoJob", action, err)
 		}
 	}
@@ -1530,7 +1533,7 @@ func TestCheckOnARefusedResetStaysNothingChanged(t *testing.T) {
 	if was.Step != StepReset || was.Classification != ClassNothingChanged {
 		t.Fatalf("job = step %s, classification %q", was.Step, was.Classification)
 	}
-	st, err := j.Recover(ctx, "ajay", "check", "")
+	st, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1556,10 +1559,10 @@ func TestRetryIsRefusedWhileARestoreIsInFlight(t *testing.T) {
 	// that the test does not sit through five minutes: this router never comes
 	// back as itself, so the restore waits the whole window out.
 	shrinkReconnect(t, 2*time.Second, 20*time.Millisecond)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.Recover(ctx, "ajay", "retry", "pw"); !errors.Is(err, ErrWrongState) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", "pw"); !errors.Is(err, ErrWrongState) {
 		t.Fatalf("retry = %v, want ErrWrongState while a restore has the job", err)
 	}
 	if got := lastJob(t, j).State; State(got) != StateRunning {
@@ -1570,7 +1573,7 @@ func TestRetryIsRefusedWhileARestoreIsInFlight(t *testing.T) {
 	waitForFinish(t, j, StateFailed)
 	// And once the restore has finished with it, the retry is possible again.
 	srv.Exec = routerConsoleExec(srv)
-	if _, err := j.Recover(ctx, "ajay", "retry", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := j.Status(ctx); st.State != StateReviewed {
@@ -1643,7 +1646,7 @@ func TestARestoreWithNoRecordedIdentityIsNeverConfirmed(t *testing.T) {
 	if sealed.Empty() {
 		t.Fatal("a failed take-over must still hold the credentials its router has")
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	st := waitForFinish(t, j, StateFailed)
@@ -1720,6 +1723,123 @@ func TestCheckAgainRereadsTheJobUnderTheLock(t *testing.T) {
 	}
 }
 
+// TestRecoverRefusesASetUpThePageDidNotShow is the review of #17, A2: Recover
+// acts only on the set-up the page shows, named by its id. A request for any
+// other set-up is refused as ErrJobChanged before the action's state is
+// looked at, and leaves the row and the router as they were.
+func TestRecoverRefusesASetUpThePageDidNotShow(t *testing.T) {
+	ctx := context.Background()
+	failed := func(t *testing.T) (*Job, *sshtest.Server) {
+		t.Helper()
+		j, srv, _ := failedTakeover(t)
+		return j, srv
+	}
+	for _, tc := range []struct {
+		action string
+		setUp  func(t *testing.T) (*Job, *sshtest.Server)
+	}{
+		{"restore", failed},
+		{"retry", failed},
+		{"check", failed},
+		{"finish", func(t *testing.T) (*Job, *sshtest.Server) {
+			t.Helper()
+			return jobOver(t, storeWithUncheckedJob(t)), nil
+		}},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			j, srv := tc.setUp(t)
+			before := lastJob(t, j)
+			if _, err := j.Recover(ctx, "ajay", currentID(t, j)+1, tc.action, "pw"); !errors.Is(err, ErrJobChanged) {
+				t.Errorf("recover %s for another set-up = %v; want ErrJobChanged", tc.action, err)
+			}
+			after := lastJob(t, j)
+			if after.State != before.State || after.Classification != before.Classification || after.Closed != before.Closed {
+				t.Errorf("a refused %s changed the row: state %q to %q, classification %q to %q, closed %v to %v",
+					tc.action, before.State, after.State, before.Classification, after.Classification, before.Closed, after.Closed)
+			}
+			if tc.action == "restore" && ranOnPrefix(srv, "/system/backup load") {
+				t.Error("a refused restore must not have touched the router")
+			}
+		})
+	}
+}
+
+// TestARecoveryDoesNotReopenAClosedSetUp is the review of #17, C8: Recover
+// reads the row without opMu, then each action reads it again under the lock.
+// A Close, or a Disconnect's CloseFinished, can land in between. The second
+// read must refuse the closed row as ErrJobChanged, not write it back open.
+func TestARecoveryDoesNotReopenAClosedSetUp(t *testing.T) {
+	ctx := context.Background()
+	t.Run("retry", func(t *testing.T) {
+		j, _, _ := failedTakeover(t)
+		stale := lastJob(t, j)
+		if err := j.cfg.Store.Takeover.CloseFinished(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := j.retry(ctx, "ajay", stale); !errors.Is(err, ErrJobChanged) {
+			t.Fatalf("retry = %v, want ErrJobChanged: the row was closed under it", err)
+		}
+		got := lastJob(t, j)
+		if !got.Closed || got.State != stale.State || got.Classification != stale.Classification {
+			t.Errorf("after a refused retry = closed %v, state %q, classification %q; want closed true, %q, %q",
+				got.Closed, got.State, got.Classification, stale.State, stale.Classification)
+		}
+	})
+	t.Run("restore", func(t *testing.T) {
+		j, srv, _ := failedTakeover(t)
+		stale := lastJob(t, j)
+		if err := j.cfg.Store.Takeover.CloseFinished(ctx); err != nil {
+			t.Fatal(err)
+		}
+		j.rearm(&stale, "pw") // the password Recover would have armed for it
+		if _, err := j.restore(ctx, "ajay", stale); !errors.Is(err, ErrJobChanged) {
+			t.Fatalf("restore = %v, want ErrJobChanged: the row was closed under it", err)
+		}
+		got := lastJob(t, j)
+		if !got.Closed || got.State != stale.State || got.Classification != stale.Classification {
+			t.Errorf("after a refused restore = closed %v, state %q, classification %q; want closed true, %q, %q",
+				got.Closed, got.State, got.Classification, stale.State, stale.Classification)
+		}
+		if ranOnPrefix(srv, "/system/backup load") {
+			t.Error("a refused restore must not have touched the router")
+		}
+	})
+	t.Run("check", func(t *testing.T) {
+		j, _, _ := failedTakeover(t)
+		stale := lastJob(t, j)
+		if err := j.cfg.Store.Takeover.CloseFinished(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := j.recheck(ctx, stale); !errors.Is(err, ErrJobChanged) {
+			t.Fatalf("check = %v, want ErrJobChanged: the row was closed under it", err)
+		}
+		got := lastJob(t, j)
+		if !got.Closed || got.State != stale.State || got.Classification != stale.Classification {
+			t.Errorf("after a refused check = closed %v, state %q, classification %q; want closed true, %q, %q",
+				got.Closed, got.State, got.Classification, stale.State, stale.Classification)
+		}
+	})
+	t.Run("finish", func(t *testing.T) {
+		st := storeWithUncheckedJob(t)
+		j := jobOver(t, st)
+		stale := jobIn(t, st)
+		if err := st.Takeover.CloseFinished(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := j.finishSetup(ctx, "ajay", stale); !errors.Is(err, ErrJobChanged) {
+			t.Fatalf("finish = %v, want ErrJobChanged: the row was closed under it", err)
+		}
+		got := jobIn(t, st)
+		if !got.Closed || got.State != stale.State || got.Classification != stale.Classification {
+			t.Errorf("after a refused finish = closed %v, state %q, classification %q; want closed true, %q, %q",
+				got.Closed, got.State, got.Classification, stale.State, stale.Classification)
+		}
+		if j.cfg.Manager.ApplyState().Running {
+			t.Error("a refused Finish setting up must not hold the apply lock")
+		}
+	})
+}
+
 func TestAConfirmedRestoreTakesTheSetUpScriptWithIt(t *testing.T) {
 	// The script holds the generated admin password, the service user's
 	// password, every Wi-Fi passphrase and the WireGuard private key in clear
@@ -1734,7 +1854,7 @@ func TestAConfirmedRestoreTakesTheSetUpScriptWithIt(t *testing.T) {
 	// removal.
 	srv.SetFile(ScriptName, []byte("/system identity set name=amberwall-router\n"))
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -1758,7 +1878,7 @@ func TestARestoreThatCannotRemoveTheScriptIsStillARestore(t *testing.T) {
 		}
 		return was(cmd)
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -1780,7 +1900,7 @@ func TestARestoreThatStopsAnsweringMidProbeStillEndsTheJob(t *testing.T) {
 		}
 		return inner(cmd)
 	}, func(cmd string) bool { return strings.Contains(cmd, "/system/identity") })
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	// Nothing confirmed the restore inside the window, so it ends failed with
@@ -1799,8 +1919,9 @@ func TestCheckAgainComesBackWhenTheRouterStopsAnsweringMidDiagnosis(t *testing.T
 			strings.Contains(cmd, "/log print")
 	})
 	done := make(chan error, 1)
+	id := currentID(t, j)
 	go func() {
-		_, err := j.Recover(ctx, "ajay", "check", "")
+		_, err := j.Recover(ctx, "ajay", id, "check", "")
 		done <- err
 	}()
 	select {
@@ -1822,7 +1943,7 @@ func TestPutBackWaitsOutItsOwnWindow(t *testing.T) {
 	j, srv, _ := failedTakeover(t)
 	shrinkRestore(t, 3*time.Second)
 	putBackAfter(srv, 600*time.Millisecond)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -1841,7 +1962,7 @@ func TestPutBackSaysNothingAnswered(t *testing.T) {
 		}
 		return inner(cmd)
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	st := waitForFinish(t, j, StateFailed)
@@ -1878,7 +1999,7 @@ func TestPutBackSaysWhatTheRouterAnsweredLast(t *testing.T) {
 		}
 		return inner(cmd)
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	st := waitForFinish(t, j, StateFailed)
@@ -1918,7 +2039,7 @@ func TestPutBackSaysThePasswordWasNotAccepted(t *testing.T) {
 	ctx := context.Background()
 	j, srv, _ := failedTakeover(t)
 	putBack(srv)
-	if _, err := j.Recover(ctx, "ajay", "restore", "not-the-password"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "not-the-password"); err != nil {
 		t.Fatal(err)
 	}
 	if !ranOnPrefix(srv, "/system/backup load") {
@@ -1953,7 +2074,7 @@ func TestPutBackSaysWhenTheNameCannotBeRead(t *testing.T) {
 		}
 		return inner(cmd)
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	st := waitForFinish(t, j, StateFailed)
@@ -1978,7 +2099,7 @@ func TestPutBackLogsEachChangeInTheRoutersAnswer(t *testing.T) {
 	shrinkRestore(t, 10*time.Second)
 	putBackAfterReads(srv, 3)
 	logs := captureLog(t)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
@@ -2016,7 +2137,7 @@ func TestPutBackSaysTheRouterIsRestartingAndForHowLong(t *testing.T) {
 	j, srv, _ := failedTakeover(t)
 	putBack(srv)
 	drain(j)
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)

@@ -937,6 +937,21 @@ func lastJob(t *testing.T, j *Job) store.TakeoverJob {
 	return job
 }
 
+// currentID is the id the wizard would have on screen: the id j.current reads,
+// or 0 when there is no current set-up. It fails the test on a read error so a
+// call that names its set-up can pass it straight in.
+func currentID(t *testing.T, j *Job) int64 {
+	t.Helper()
+	job, ok, err := j.current(context.Background())
+	if err != nil {
+		t.Fatalf("reading the current set-up: %v", err)
+	}
+	if !ok {
+		return 0
+	}
+	return job.ID
+}
+
 // waitUntil polls cond until it holds, failing with what if it never does.
 // Everything from Confirm onwards runs in the job's own goroutine, so every
 // assertion about a finished job has to wait for one.

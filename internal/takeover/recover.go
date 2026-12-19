@@ -30,7 +30,12 @@ import (
 // it (finish drops it, and a job resumed after a restart never had it). It is
 // re-armed for this call and this call only — never written to the database,
 // never audited, and gone with the job as every other copy of it is.
-func (j *Job) Recover(ctx context.Context, user, action, password string) (Status, error) {
+//
+// jobID is the set-up the page shows, the id GET /takeover gave it: a request
+// for any other, including 0 when a set-up exists, is refused as ErrJobChanged
+// before the state is looked at, because the page that sent it was out of
+// date (the review of #17, A2).
+func (j *Job) Recover(ctx context.Context, user string, jobID int64, action, password string) (Status, error) {
 	switch action {
 	case "restore", "retry", "check", "finish":
 	default:
@@ -42,6 +47,9 @@ func (j *Job) Recover(ctx context.Context, user, action, password string) (Statu
 	}
 	if !ok {
 		return Status{}, ErrNoJob
+	}
+	if job.ID != jobID {
+		return Status{}, ErrJobChanged
 	}
 	if !recoverableFor(job, action) {
 		return Status{}, ErrWrongState
@@ -210,6 +218,14 @@ func (j *Job) loadBackup(ctx context.Context, user string, job *store.TakeoverJo
 	}
 	if !ok {
 		return false, ErrNoJob
+	}
+	// A Close, or a Disconnect's CloseFinished, can land between Recover's
+	// unlocked read and this one. The row it named is still there, now closed;
+	// writing it back open would reopen a set-up the household was told is
+	// closed, so the second read refuses it as out of date rather than absent
+	// (the review of #17, C8).
+	if current.Closed {
+		return false, ErrJobChanged
 	}
 	// The same question Recover asked of the row it read, asked again of the
 	// row as it is now — not merely "is something else running", the way this
@@ -544,6 +560,10 @@ func (j *Job) claimForRetry(ctx context.Context, user string, job *store.Takeove
 	if !ok {
 		return ErrNoJob
 	}
+	// A row closed since Recover read it: see loadBackup (C8).
+	if current.Closed {
+		return ErrJobChanged
+	}
 	if !recoverableFor(current, "retry") {
 		return ErrWrongState
 	}
@@ -748,6 +768,10 @@ func (j *Job) recheck(ctx context.Context, job store.TakeoverJob) (Status, error
 	if !ok {
 		return Status{}, ErrNoJob
 	}
+	// A row closed since Recover read it: see loadBackup (C8).
+	if current.Closed {
+		return Status{}, ErrJobChanged
+	}
 	if !recoverableFor(current, "check") {
 		return Status{}, ErrWrongState
 	}
@@ -795,6 +819,10 @@ func (j *Job) finishSetup(ctx context.Context, user string, job store.TakeoverJo
 	}
 	if !ok {
 		return Status{}, ErrNoJob
+	}
+	// A row closed since Recover read it: see loadBackup (C8).
+	if current.Closed {
+		return Status{}, ErrJobChanged
 	}
 	if !recoverableFor(current, "finish") {
 		return Status{}, ErrWrongState

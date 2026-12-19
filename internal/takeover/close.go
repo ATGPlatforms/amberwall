@@ -16,7 +16,12 @@ import (
 // keepsBackupPassword) and its before-copy (Snapshot reads latest): closing
 // hides the ending, it does not throw away the way back. CloseFinished closes
 // every row that has ended; every earlier row already has.
-func (j *Job) Close(ctx context.Context) error {
+//
+// Close names the set-up the page shows (the review of #17, A2): jobID is the
+// id GET /takeover gave it. A request for any other set-up — including 0,
+// which names none — is refused as ErrJobChanged before the state is looked
+// at, because the page that sent it was out of date.
+func (j *Job) Close(ctx context.Context, jobID int64) error {
 	j.opMu.Lock()
 	defer j.opMu.Unlock()
 	job, ok, err := j.current(ctx)
@@ -25,6 +30,9 @@ func (j *Job) Close(ctx context.Context) error {
 	}
 	if !ok {
 		return ErrNoJob
+	}
+	if job.ID != jobID {
+		return ErrJobChanged
 	}
 	if State(job.State) != StateFailed && State(job.State) != StateRestored {
 		return ErrWrongState

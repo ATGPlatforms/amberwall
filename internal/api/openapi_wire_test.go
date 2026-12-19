@@ -50,12 +50,12 @@ func (stubTakeover) Review(context.Context, string, string) (takeover.ReviewResu
 func (stubTakeover) Confirm(context.Context, string, string, string, bool) error {
 	return takeover.ErrWrongState
 }
-func (stubTakeover) Recover(context.Context, string, string, string) (takeover.Status, error) {
+func (stubTakeover) Recover(context.Context, string, int64, string, string) (takeover.Status, error) {
 	return takeover.Status{}, takeover.ErrWrongState
 }
 func (stubTakeover) Abandon(context.Context, string) error { return takeover.ErrWrongState }
-func (stubTakeover) Close(context.Context) error           { return takeover.ErrWrongState }
-func (stubTakeover) Snapshot(context.Context, string) ([]byte, string, error) {
+func (stubTakeover) Close(context.Context, int64) error    { return takeover.ErrWrongState }
+func (stubTakeover) Snapshot(context.Context, int64, string) ([]byte, string, error) {
 	return nil, "", reconcile.ErrNotManaged
 }
 func (stubTakeover) Events() <-chan reconcile.Event { return nil }

@@ -63,7 +63,7 @@ func TestARestoreNeverShowsAFinishedRowWithARunningMessage(t *testing.T) {
 	}
 	defer func() { j.cfg.Store.Takeover.WriteHook = nil }()
 
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFinish(t, j, StateRestored)
