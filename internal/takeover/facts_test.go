@@ -161,16 +161,18 @@ func cableOutWords(picked string) string {
 }
 
 // TestTheChoiceRules is D2's table, one row per cell (spec §4.1):
-//   - F a port, side lan, P=F → nothing; P≠F → the internet-port-moves warning;
+//   - F a port, side lan, P=F → nothing, unless no cable is in F; P≠F → the
+//     internet-port-moves warning;
 //   - F a port, side wan/routed/unknown, P=F → nothing; P≠F → internet-port-stays
 //     (each side its own sentence — one row each);
 //   - F none → a free pick either way.
 //
 // The cable's sentences follow F's link, as the router read it. With no link
 // there, no cable is in F, so they say the cable isn't plugged in; with a
-// link, or with no link read for F, they say the cable is in F. In the last
-// three rows, Home lists F, ether2, so the refusal at that port speaks as well
-// as the warning.
+// link, or with no link read for F, they say the cable is in F. The cable's
+// sentence also covers the found port kept with no cable in it. In the three
+// rows whose found port is ether2 and whose pick is ether1, Home lists F,
+// ether2, so the refusal at that port speaks as well as the warning.
 func TestTheChoiceRules(t *testing.T) {
 	for _, c := range []struct {
 		name         string
@@ -213,6 +215,13 @@ func TestTheChoiceRules(t *testing.T) {
 				Message: "Your internet cable is in ether2 now, so ether2 can't be on a network during the set-up. " +
 					"Once the cable is in ether1, Amberwall offers a change that adds it to Home."}},
 			[]Problem{{Path: "wan.interface", Message: portMoveWords("ether2", "ether1")}}},
+		{"the found port kept, with no cable in it", sideLAN, "ether1",
+			map[string]bool{"ether1": false, "ether2": true}, "ether1", nil,
+			[]Problem{{Path: "wan.interface", Message: cableOutWords("ether1")}}},
+		{"the found port kept, with its cable in", sideLAN, "ether1", map[string]bool{"ether1": true}, "ether1", nil, nil},
+		{"the found port kept, its link not read", sideLAN, "ether1", map[string]bool{"ether2": true}, "ether1", nil, nil},
+		{"the found port kept with no cable in it, beside the router on its internet side", sideWAN, "ether1",
+			map[string]bool{"ether1": false}, "ether1", nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			pf, doc := basePreflight(), baseDoc(t)

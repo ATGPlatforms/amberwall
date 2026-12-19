@@ -210,21 +210,24 @@ func renumberMessage(job *store.TakeoverJob) (string, bool) {
 // cable is in, and the router has no internet until the cable moves — which
 // the household does the moment the router restarts. Review repeats it above
 // the phrase. With no cable in the found port (cableOut), it says to plug the
-// cable in rather than move it.
+// cable in rather than move it, also when the household keeps that port: on
+// bench 2 the review said nothing, and the set-up then waited for an internet
+// with no cable (P5).
 func portMoveWarnings(doc *intent.Document, job *store.TakeoverJob) []Problem {
 	pf, ok := preflightOf(job)
-	if !ok || pf.Internet.Port == "" || pf.Host.Side != sideLAN {
+	if !ok || pf.Internet.Port == "" || pf.Host.Side != sideLAN || doc.WAN.Interface == "" {
 		return nil
 	}
-	if doc.WAN.Interface == "" || doc.WAN.Interface == pf.Internet.Port {
+	if cableOut(pf) {
+		msg := fmt.Sprintf("Your internet cable isn't plugged in now. When the router restarts, plug it into %s. Until you do, the router has no internet, and the set-up waits for it.",
+			doc.WAN.Interface)
+		return []Problem{{Path: "wan.interface", Message: msg}}
+	}
+	if doc.WAN.Interface == pf.Internet.Port {
 		return nil
 	}
 	msg := fmt.Sprintf("Your internet cable is in %s now. When the router restarts, move it to %s. Until you do, the router has no internet, and the set-up waits for it.",
 		pf.Internet.Port, doc.WAN.Interface)
-	if cableOut(pf) {
-		msg = fmt.Sprintf("Your internet cable isn't plugged in now. When the router restarts, plug it into %s. Until you do, the router has no internet, and the set-up waits for it.",
-			doc.WAN.Interface)
-	}
 	return []Problem{{Path: "wan.interface", Message: msg}}
 }
 
