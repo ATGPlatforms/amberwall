@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { phaseOf, Takeover } from "./Takeover";
 import { PendingCountProvider, PendingReviewButton } from "../components/PendingBanner";
 import type { IntentChoices, TakeoverStatus } from "../api";
-import { fmtDate } from "../format";
+import { classificationTitle, fmtDate } from "../format";
 import { refusal, refuseWrites, unrenderable, CANNOT_RENDER } from "../test/refusal";
 import {
   REVIEW_FAILED, ROUTER_FAILED, SIGN_IN_REFUSED, saysNoDetails, saysOnlyInDetails, saysWithDetails,
@@ -84,7 +84,9 @@ function mockTakeover(status: unknown, opts: {
   vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const u = String(url);
     if (init?.method && init.method !== "GET") {
-      return new Response(JSON.stringify(opts.onPost?.(u, String(init.body ?? "")) ?? {}), { status: 200 });
+      const answer = opts.onPost?.(u, String(init.body ?? ""));
+      if (answer instanceof Response) return answer;
+      return new Response(JSON.stringify(answer ?? {}), { status: 200 });
     }
     const answered = opts.onGet?.(u);
     if (answered !== undefined) return new Response(JSON.stringify(answered), { status: 200 });
@@ -1815,8 +1817,8 @@ const uncheckedStatus = {
 };
 
 test.each([
-  { c: "unchecked", buttons: ["Finish setting up", "Put back what you had", "Try again"], primary: ["Finish setting up"] },
-  { c: "partial", buttons: ["Put back what you had", "Try again"], primary: ["Put back what you had"] },
+  { c: "unchecked", buttons: ["Finish setting up", "Put back what you had", "Try again", "Close this set-up"], primary: ["Finish setting up"] },
+  { c: "partial", buttons: ["Put back what you had", "Try again", "Close this set-up"], primary: ["Put back what you had"] },
 ])("the failure step for $c offers its ways on in order, the first one primary", async ({ c, buttons, primary }) => {
   mockTakeover({ ...uncheckedStatus, classification: c });
   show();
@@ -1879,8 +1881,9 @@ test("a certificate the router did not vouch for says Amberwall stopped, and off
 
 // An unreachable router the reset cut off from the computer running
 // Amberwall by design, as the status's cutOff says: the computer was on the
-// Wi-Fi the reset replaced, or the settings moved its network off its
-// address. The server's sentence says what to do, and it is the panel's own
+// Wi-Fi the reset replaced, the settings moved its network off its address,
+// or another router on the internet cable uses the same range as the main
+// network. The server's sentence says what to do, and it is the panel's own
 // sentence, as not-vouched's is, not an error's text under the reset-button
 // instructions. Any other job keeps the instructions, with its error as the
 // technical line: among them a computer on the Wi-Fi whose settings name no
@@ -1922,22 +1925,164 @@ test.each([
   expect(card.textContent?.includes("reset button")).toBe(reset);
 });
 
-// R31: "Start again" must be an action, not a Link to /takeover — the
-// failure step already renders at /takeover, so a Link there would never
-// remount, and GET /takeover would keep returning this same finished job.
+// R31 still holds: "Start again" must be an action, not a Link to /takeover —
+// the failure step already renders at /takeover, so a Link there would never
+// remount. It closes the set-up first (P3), so a reload after Start again
+// stays at sign-in instead of showing the put-back card again.
 test("restored confirms the router is back the way it was, and Start again really starts again", async () => {
   const posted: string[] = [];
   mockTakeover({ active: true, state: "restored", step: "reset", classification: "restored",
     facts: preflight, messages: [{ step: "reset", status: "ok", message: "Your router was put back the way it was." }],
     needsPassword: false },
-    { onPost: (u, b) => { posted.push(u + " " + b); return {}; } });
+    { onPost: (u) => { posted.push(u); return u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {}; } });
   show();
   expect(await screen.findByRole("heading", { name: "Your router is back the way it was" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Start again" }));
   expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
   expect(screen.getByLabelText("Router address")).toBeInTheDocument();
-  // A local reset, not a request: nothing was posted by the click itself.
-  expect(posted).toHaveLength(0);
+  // One request, the close: the wizard then resets itself to sign-in.
+  expect(posted).toEqual(["/api/v1/takeover/close"]);
+});
+
+test("Start again still opens sign-in when the close answers 404", async () => {
+  mockTakeover({ active: true, state: "restored", step: "reset", classification: "restored",
+    facts: preflight, messages: [{ step: "reset", status: "ok", message: "Your router was put back the way it was." }],
+    needsPassword: false },
+    { onPost: (u) => (u.endsWith("/takeover/close")
+      ? new Response(JSON.stringify({ error: "no set-up" }), { status: 404 })
+      : {}) });
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: "Start again" }));
+  expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Router address")).toBeInTheDocument();
+});
+
+// ── P3: the failed card's way out, and its before-copy ─────────────────────
+
+const failedUnreachable = {
+  active: true, state: "failed", step: "wait", classification: "unreachable",
+  error: "The router is still not answering.", facts: preflight,
+  messages: [{ step: "wait", status: "failed" }], needsPassword: false,
+};
+
+const copiedUnreachable = {
+  ...failedUnreachable,
+  messages: [{ step: "snapshot", status: "ok" }],
+};
+
+test("a failed set-up can be closed, and the wizard opens on sign-in", async () => {
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => (u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {}),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close this set-up" }));
+  expect(screen.getByRole("alertdialog", { name: "Close this set-up?" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close it" }));
+  expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Router address")).toBeInTheDocument();
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/close"]);
+});
+
+test("closing a set-up that is already closed still opens sign-in", async () => {
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => (u.endsWith("/takeover/close")
+      ? new Response(JSON.stringify({ error: "no set-up" }), { status: 404 })
+      : {}),
+  });
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: "Close this set-up" }));
+  await userEvent.click(screen.getByRole("button", { name: "Close it" }));
+  expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Router address")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a close the server refuses keeps the card and says why", async () => {
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => (u.endsWith("/takeover/close")
+      ? new Response(JSON.stringify({ error: "that step cannot run yet" }), { status: 409 })
+      : {}),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close this set-up" }));
+  await userEvent.click(screen.getByRole("button", { name: "Close it" }));
+  const said = await screen.findByText("that step cannot run yet");
+  expect(said).toHaveAttribute("role", "alert");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+});
+
+test("Keep it open sends nothing", async () => {
+  mockTakeover(failedUnreachable);
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: "Close this set-up" }));
+  expect(screen.getByRole("alertdialog", { name: "Close this set-up?" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Keep it open" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual([]);
+  expect(screen.getByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+});
+
+test("the close dialog says to save the copy first, when there is one", async () => {
+  mockTakeover(copiedUnreachable);
+  const first = show();
+  await userEvent.click(await screen.findByRole("button", { name: "Close this set-up" }));
+  const withCopy = screen.getByRole("alertdialog", { name: "Close this set-up?" });
+  expect(within(withCopy).getByText(/Nothing on your router changes/).textContent).toBe(
+    "Nothing on your router changes. Amberwall stops showing this set-up, and the buttons on this step go with it. " +
+    "If you might want the copy of your router's old settings, download it on this step first.",
+  );
+  first.unmount();
+  mockTakeover(failedUnreachable);
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: "Close this set-up" }));
+  const withoutCopy = screen.getByRole("alertdialog", { name: "Close this set-up?" });
+  expect(within(withoutCopy).getByText(/Nothing on your router changes/).textContent).toBe(
+    "Nothing on your router changes. Amberwall stops showing this set-up, and the buttons on this step go with it.",
+  );
+});
+
+test("the failed card offers the old settings as text, never the full backup", async () => {
+  mockTakeover(copiedUnreachable);
+  const first = show();
+  expect(await screen.findByRole("heading", { level: 3, name: "What your router had before" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Download the settings as text" }))
+    .toHaveAttribute("href", "/api/v1/takeover/snapshot/export?reveal=1");
+  expect(screen.queryByRole("link", { name: "Download the full backup" })).not.toBeInTheDocument();
+  first.unmount();
+  mockTakeover(failedUnreachable);
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 3, name: "What your router had before" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Download the settings as text" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Download the full backup" })).not.toBeInTheDocument();
+});
+
+test("every ending but put back offers Close this set-up, last", async () => {
+  const endings: { c: string; state: string; step: string }[] = [
+    { c: "nothing-changed", state: "failed", step: "render" },
+    { c: "partial", state: "failed", step: "verify" },
+    { c: "unchecked", state: "failed", step: "verify" },
+    { c: "factory-defaults", state: "failed", step: "wait" },
+    { c: "unreachable", state: "failed", step: "wait" },
+    { c: "not-vouched", state: "failed", step: "wait" },
+    { c: "restored", state: "restored", step: "reset" },
+  ];
+  for (const { c, state, step } of endings) {
+    mockTakeover({ active: true, state, step, classification: c, error: "the router stopped",
+      facts: preflight, messages: [], needsPassword: false });
+    const view = show();
+    const card = (await screen.findByRole("heading", { name: classificationTitle(c) })).closest(".aw-card") as HTMLElement;
+    const buttons = within(card).getAllByRole("button").map((b) => b.textContent);
+    if (c === "restored") {
+      expect(buttons).not.toContain("Close this set-up");
+    } else {
+      expect(buttons.at(-1)).toBe("Close this set-up");
+    }
+    view.unmount();
+  }
 });
 
 // ── Slice 3: "More settings" (Task 16) ──────────────────────────────────

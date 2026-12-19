@@ -135,10 +135,11 @@ func TestNoPasswordIsOfferedAfterTheReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := waitForFinish(t, j, StateFailed)
-	// The one password sign-in is the reset's own, as the household's admin,
-	// before the reset went out.
-	if got := srv.PasswordAttempts()[before:]; !slices.Equal(got, []string{"admin"}) {
-		t.Errorf("password sign-ins from Confirm on = %q, want only the reset's own, [admin]", got)
+	// The two password sign-ins are the household's admin before the reset went
+	// out: Confirm's look at the internet side, since sign-in saw no upstream,
+	// and the reset itself. None follows the reset.
+	if got := srv.PasswordAttempts()[before:]; !slices.Equal(got, []string{"admin", "admin"}) {
+		t.Errorf("password sign-ins from Confirm on = %q, want the internet-side look and the reset's own, [admin admin]", got)
 	}
 	// Every address refused the key, so this is a router the reset cleared.
 	if st.Classification != ClassFactoryDefaults {
@@ -345,7 +346,9 @@ func TestAnUnreachableWifiJobSaysWhichNetworkToJoin(t *testing.T) {
 			if tc.onWifi {
 				host.OnWifi, host.SSID = true, "MyHome"
 			}
-			if job.Facts, err = json.Marshal(Preflight{Host: host}); err != nil {
+			// The internet was connected when the household signed in, so the
+			// other-router sentence does not apply to the quiet cases.
+			if job.Facts, err = json.Marshal(Preflight{Internet: Internet{Port: "ether1", State: "connected"}, Host: host}); err != nil {
 				t.Fatal(err)
 			}
 			job.Classification, job.Error = string(ClassUnreachable), "The router did not come back within 5m0s."
@@ -409,7 +412,9 @@ func (c cutOffCase) put(t *testing.T, st *store.Store) {
 	if c.onWifi {
 		host.OnWifi, host.SSID = true, "MyHome"
 	}
-	if job.Facts, err = json.Marshal(Preflight{Host: host}); err != nil {
+	// The internet was connected when the household signed in, so the
+	// other-router sentence does not apply to the quiet cases.
+	if job.Facts, err = json.Marshal(Preflight{Internet: Internet{Port: "ether1", State: "connected"}, Host: host}); err != nil {
 		t.Fatal(err)
 	}
 	job.HostIP = cmp.Or(c.hostIP, "10.10.0.50")

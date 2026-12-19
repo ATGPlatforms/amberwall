@@ -55,6 +55,8 @@ There is no release yet, so these steps can't be followed until 0.1.0 is out (se
 
 On a Mac, the first time Amberwall connects to your router, macOS asks whether Docker may find devices on your local network. Choose **Allow**, then press **Look at my router** or **Connect** again: the try that made macOS ask doesn't get through. If you chose Don't Allow, allow Docker in System Settings, then Privacy & Security, then Local Network.
 
+On a Mac, if no browser can open Amberwall, not even one on the Mac itself, the macOS firewall may be blocking it. In System Settings, then Network, then Firewall, then Options, turn off "Block all incoming connections", and set Docker to allow incoming connections.
+
 Then go on to [First sign-in](#first-sign-in).
 
 ### Choosing the address
@@ -96,7 +98,7 @@ sudo chown 65532:65532 data
 
 ## First sign-in
 
-1. In a browser, open `https://` followed by your `AW_BIND_ADDR` and `:8443`, such as `https://192.168.88.20:8443`.
+1. In a browser, open `https://` followed by your `AW_BIND_ADDR` and `:8443`, such as `https://192.168.88.20:8443`. On a Mac, if the page doesn't open, see the firewall note in [Install](#install).
 2. The browser warns about the certificate. Amberwall made its own certificate when it first started, and no browser knows it, so every browser warns. Check that the certificate is Amberwall's before you go on:
    - On the computer running Amberwall, run:
 
@@ -116,7 +118,7 @@ The setup code works once, and changes when Amberwall restarts. While no account
 
 The wizard signs in to your router, shows what it found and asks you a few questions. Then it resets the router and sets it up. Read [Before you start](#before-you-start) first.
 
-To open the wizard, choose **Set up a router** in the menu. When no router is connected, the **Home** screen says **No router connected** and leads to the **Router** screen, whose **Set up a router from scratch** card opens the wizard too.
+To open the wizard, choose **Set up a router** in the menu. When no router is connected, the **Home** screen says **No router connected** and leads to the **Router** screen, whose **Set up a router from scratch** card opens the wizard too. While a set-up is under way, or one did not finish, the **Home** and **Router** screens say so instead, with a link back to it.
 
 The wizard follows the set-up as Amberwall has it, not as your browser left it: if you reload the page, or open the wizard on another device, it shows the step the set-up has reached.
 
@@ -194,6 +196,8 @@ To start the set-up:
 2. Type `take over` in the box that asks for it. Capitals don't matter.
 3. Press **Set up my router**.
 
+If the router had no internet address when you signed in, **Set up my router** looks at its internet side again first. If another router on its internet cable now uses the same addresses as one of your networks, nothing on your router changes: the wizard goes back to **Your network** and says which range to change. Choose another under **More settings**, as [Sign in to the router](#sign-in-to-the-router) describes, then press **Continue** again.
+
 If more than half an hour has passed since Amberwall prepared the set-up, it won't start, and says "This review has expired. Check it again." Press **Check it again**, then **Set up my router**. If you reload the page instead, the wizard is back at **Your network**: press **Continue** again.
 
 ### While it sets up
@@ -239,13 +243,15 @@ If a stage fails, the wizard says what happened under one of these titles, with 
 - "The set-up did not finish": the router was cleared, and only part of the new configuration took. **Put back what you had**, then **Start again** to change the setting the step names. **Try again** runs the same settings again.
 - "Your router is set up, but Amberwall has not checked it yet": **Finish setting up** runs the checks again and saves the settings, without resetting anything. **Put back what you had** and **Try again** are there too.
 - "The router was cleared but not set up": the router is back on its factory settings, and the copy of your old settings is still on it. Type its admin password if the step asks for it, and **Try again**.
-- "The router has not come back": give it another minute, then press **Check again**. If it stays silent, see [Recovery](#recovery). If the step says the computer running Amberwall still has its old address, don't reset the router: it is probably fine. Unplug the computer's network cable for ten seconds, put its new address in `.env` as `AW_BIND_ADDR` (see [Choosing the address](#choosing-the-address)), run `docker compose up -d`, open Amberwall at the new address, and press **Check again**.
+- "The router has not come back": give it another minute, then press **Check again**. If it stays silent, see [Recovery](#recovery). If the step says the computer running Amberwall still has its old address, don't reset the router: it is probably fine. Unplug the computer's network cable for ten seconds, put its new address in `.env` as `AW_BIND_ADDR` (see [Choosing the address](#choosing-the-address)), run `docker compose up -d`, open Amberwall at the new address, and press **Check again**. If the step says the router's internet cable may go to another router that uses the same addresses, don't reset the router. Unplug its internet cable, wait ten seconds, and press **Check again**. When Amberwall reaches the router, press **Put back what you had** if the step offers it, then **Start again**; otherwise press **Close this set-up**. Then sign in again with the cable still out, choose another range under **More settings**, as [Sign in to the router](#sign-in-to-the-router) describes, and plug the cable back in when the router restarts during the set-up.
 - "Amberwall stopped the set-up": the step says why. **Try again**.
 - "Your router is back the way it was": **Put back what you had** has worked. **Start again** begins a new set-up.
 
 **Put back what you had** loads the copy Amberwall kept before it started, and the router restarts with the settings it had. It needs the router's old admin password: if the step asks for it, type it under **Router admin password**. The restart can take several minutes. Amberwall waits up to ten minutes for the router to accept that password and answer to the name it had, then says the copy took. If it hears something else, the step says what: nothing at all, the password refused, or another name.
 
 **Try again** prepares the new configuration again, and takes you back to **Ready to set up your router** to confirm. It never replaces the copy of your old settings, which stays the way back. If the router had already been cleared, that step has no **Stop this set-up** (see [Taking over your router](#taking-over-your-router)): press **Set up my router**.
+
+**Close this set-up** is on every one of these steps except "Your router is back the way it was". It changes nothing on your router: Amberwall stops showing the set-up, and the wizard opens on its first step again. If the step offers **Download the settings as text**, save the copy of your router's old settings first if you might want it. It holds your old Wi-Fi passwords, so keep it somewhere safe. On "Your router is back the way it was", **Start again** closes the set-up for you.
 
 If Amberwall has restarted since it last signed in to the router, the step that stopped may ask for the router's admin password, and so may **Ready to set up your router** after **Try again**. Type it under **Router admin password**.
 

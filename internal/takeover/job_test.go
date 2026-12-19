@@ -442,9 +442,11 @@ func TestReviewCarriesTheRenumberWarning(t *testing.T) {
 // The reset cuts the computer running Amberwall off from the router by
 // design when the settings move the computer's network off its address, or
 // when the computer was on the Wi-Fi the reset replaces and the settings name
-// the network to join. That is a property of the job's facts and settings,
-// not of how the job ended, so a reviewed job says what a failed one says.
-// Settings that can't be read cut nothing off.
+// the network to join, or when another router on the internet cable uses the
+// same range as the main network (P7, whose conditions
+// TestTheClashSentenceNeedsEveryCondition pins). That is a property of the
+// job's facts and settings, not of how the job ended, so a reviewed job says
+// what a failed one says. Settings that can't be read cut nothing off.
 func TestStatusSaysWhenTheResetCutsTheComputerOff(t *testing.T) {
 	for _, tc := range []struct {
 		name string

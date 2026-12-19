@@ -1940,9 +1940,12 @@ func TestAComputerOnTheUpstreamKeepsNoLanRange(t *testing.T) {
 	if main := networkWords(doc, "main"); main != "192.168.89.0/24 at 192.168.89.1, handing out 192.168.89.100-192.168.89.254" {
 		t.Errorf("main network = %s, want the first candidate clear of the upstream, not the computer's own range", main)
 	}
-	want := []Problem{{Path: "networks[main].subnet", Message: renumberWarning("192.168.88.50")}}
+	want := []Problem{
+		{Path: "networks[main].subnet", Message: renumberWarning("192.168.88.50")},
+		{Path: "wan.interface", Message: cableOutWords("ether2")},
+	}
 	if w := warningsOf(t, got); !reflect.DeepEqual(w, want) {
-		t.Errorf("warnings = %q, want the renumber warning: the range the computer is on is gone", w)
+		t.Errorf("warnings = %q, want the renumber warning and the cable-out sentence: the range the computer is on is gone, and no cable was read in the found port", w)
 	}
 }
 

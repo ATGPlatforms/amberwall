@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { type IconName } from "../components/Icons";
 import { LoadFailed } from "../components/LoadFailed";
+import { OpenTakeoverCard, useOpenTakeover } from "../components/OpenTakeover";
 import { Pill } from "../components/Pill";
 import { Row } from "../components/Row";
 import { Section } from "../components/Section";
@@ -60,6 +61,7 @@ export function Dashboard() {
     });
     return close;
   }, []);
+  const openTakeover = useOpenTakeover(!!status && !status.router.configured);
   if (!status) {
     if (err) return <LoadFailed message={err} onRetry={() => { setErr(""); loadStatus(); }} />;
     return <main aria-busy="true">Loading…</main>;
@@ -93,9 +95,13 @@ export function Dashboard() {
           because they have moved twice against real content — this screen
           only swapped the class and owns no number. */}
       {!status.router.configured && (
-        <Card>
-          <Row title="No router connected" action={<Link to="/router" className="aw-link">Connect →</Link>} />
-        </Card>
+        openTakeover !== null ? (
+          <OpenTakeoverCard kind={openTakeover} />
+        ) : (
+          <Card>
+            <Row title="No router connected" action={<Link to="/router" className="aw-link">Connect →</Link>} />
+          </Card>
+        )
       )}
       <Card>
         <Row

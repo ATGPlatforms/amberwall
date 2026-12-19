@@ -215,6 +215,9 @@ func (j *Job) Confirm(ctx context.Context, user, phrase, password string, wifiAc
 	if _, held := j.signIn(); !held && job.Previous.Empty() {
 		return ErrNeedPassword
 	}
+	if err := j.recheckUpstream(ctx, &job); err != nil {
+		return err
+	}
 	release, err := j.cfg.Manager.HoldApply("setting the router up from scratch")
 	if err != nil {
 		return err
@@ -238,6 +241,39 @@ func (j *Job) Confirm(ctx context.Context, user, phrase, password string, wifiAc
 	// it: the work outlives the request that started it, and the caller's
 	// context is cancelled the moment the response is written.
 	go j.run(context.WithoutCancel(ctx), user, job, false)
+	return nil
+}
+
+// recheckUpstream looks at the router's internet side again before the reset,
+// when sign-in saw no upstream (P7, bench 2): another router on the internet
+// cable may have handed out a lease in a range the settings use since Start
+// read the router, and the reset would cut this router off from the computer
+// running Amberwall. A job whose sign-in already knew the upstream is not
+// dialled again: Review's check covered it, and an extra read is a dial that
+// can fail. A dial error is returned as it is, so the job stays reviewed. A
+// load error or a refusal comes through reviewFailedAfterUpload, which takes
+// the review's script off the router over the session just opened, stands the
+// job back down to configured, stops the review's expiry and fails the step.
+// When the check passes, the refreshed facts reach the row with the reset
+// step.
+func (j *Job) recheckUpstream(ctx context.Context, job *store.TakeoverJob) error {
+	pf, ok := preflightOf(job)
+	if !ok || pf.Host.UpstreamSubnet != "" {
+		return nil
+	}
+	s, err := j.dialAdmin(ctx, job)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = s.Close() }()
+	rereadHost(ctx, s, job)
+	doc, err := intent.Load(job.Intent)
+	if err != nil {
+		return j.reviewFailedAfterUpload(ctx, job, s, err)
+	}
+	if err := checkAgainstRouter(doc, job); err != nil {
+		return j.reviewFailedAfterUpload(ctx, job, s, err)
+	}
 	return nil
 }
 

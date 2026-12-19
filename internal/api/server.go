@@ -183,6 +183,7 @@ func New(cfg Config) *Server {
 		{"POST", "/api/v1/takeover", true, s.handleTakeoverStart},
 		{"GET", "/api/v1/takeover", true, s.handleTakeoverGet},
 		{"DELETE", "/api/v1/takeover", true, s.handleTakeoverAbandon},
+		{"POST", "/api/v1/takeover/close", true, s.handleTakeoverClose},
 		{"PUT", "/api/v1/takeover/intent", true, s.handleTakeoverIntent},
 		{"POST", "/api/v1/takeover/restore-saved", true, s.handleTakeoverRestoreSaved},
 		{"POST", "/api/v1/takeover/accept-untested", true, s.handleTakeoverAcceptUntested},

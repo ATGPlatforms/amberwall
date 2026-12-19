@@ -635,7 +635,7 @@ export type TakeoverStatus = {
   factsOutOfDate?: boolean;
   // The set-up's progress shows the router has been cleared, by this attempt or an earlier one (A1): the server refuses the stop, so the steps before the reset say why instead of offering Stop this set-up.
   routerCleared?: boolean;
-  // The reset cuts the computer running Amberwall off from the router by design: it was on the Wi-Fi the reset replaces, or the settings move its network off its address. An unreachable ending's error is then the household's sentence, which the failure step shows in place of the reset-button words.
+  // The reset cuts the computer running Amberwall off from the router by design: it was on the Wi-Fi the reset replaces, the settings move its network off its address, or another router on the internet cable uses the same range as the main network (P7). An unreachable ending's error is then the household's sentence, which the failure step shows in place of the reset-button words.
   cutOff?: boolean;
 };
 // RestoreOffer is the settings "Restore your saved settings" puts back: the
@@ -938,6 +938,10 @@ export const api = {
   // tick in the facts.
   acceptUntested: () => req<TakeoverStatus>("POST", "/takeover/accept-untested"),
   abandonTakeover: () => req<void>("DELETE", "/takeover"),
+  // P3: hide a failed or put-back set-up, keeping its credentials and its
+  // before-copy. 204 when closed, 404 when there is no set-up, 409 when it
+  // has not ended.
+  closeTakeover: () => req<void>("POST", "/takeover/close"),
   audit: () => req<AuditReport>("GET", "/audit"),
   checkAudit: () => req<AuditReport>("POST", "/audit/check"),
   fixAudit: (id: string) => req<AuditFixResult>("POST", `/audit/fix/${id}`),

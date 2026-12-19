@@ -187,6 +187,13 @@ func (j *Job) Review(ctx context.Context, user, password string) (ReviewResult, 
 	// Where Amberwall's computer is now, on this session (launch-safety spec
 	// T7). The step below writes the row, the facts with it.
 	rereadHost(ctx, s, &job)
+	// The second look can find what sign-in could not, such as a lease that
+	// arrived since in a range the networks use (P7, bench 2). It is checked
+	// before anything reaches the router, and the refreshed facts are written
+	// with the failure.
+	if err := checkAgainstRouter(doc, &job); err != nil {
+		return ReviewResult{}, j.reviewFailed(ctx, &job, StepRender, err)
+	}
 	job.User = user
 
 	if err := j.step(ctx, &job, StepSnapshot, "running", ""); err != nil {

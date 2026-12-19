@@ -105,6 +105,31 @@ func TestManagedTableIsWellFormed(t *testing.T) {
 	}
 }
 
+// TestInheritedPropertiesAreNeverRendered pins properties the live reader
+// keeps out of Props: they cannot be both rendered and inherited. The radio's
+// channel values are the ones RouterOS prints from its channel profile when
+// the radio sets none.
+func TestInheritedPropertiesAreNeverRendered(t *testing.T) {
+	for _, m := range Managed() {
+		for _, p := range m.Inherited {
+			if contains(m.Props, p) {
+				t.Errorf("%s: Inherited %q is also in Props", m.Script, p)
+			}
+			if contains(m.ProfileRefs, p) {
+				t.Errorf("%s: Inherited %q is also in ProfileRefs", m.Script, p)
+			}
+		}
+	}
+	wifi, ok := MenuFor("/interface/wifi")
+	if !ok {
+		t.Fatal("no /interface/wifi menu")
+	}
+	want := []string{"channel.band", "channel.frequency", "channel.width"}
+	if !slices.Equal(wifi.Inherited, want) {
+		t.Errorf("/interface/wifi Inherited = %v, want %v", wifi.Inherited, want)
+	}
+}
+
 // TestManagedOrderIsApplyOrder pins spec §4.2's menu order: structural objects
 // first, services and users last, so nothing is configured before the thing it
 // references exists and management access is the last thing touched.

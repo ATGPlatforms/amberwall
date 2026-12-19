@@ -240,6 +240,95 @@ func TestAnInterfacesOwnProfilesNeverEnterDigests(t *testing.T) {
 	}
 }
 
+// TestReadLiveAsksForARadiosChannelValues pins the read: the three channel
+// values a radio prints are asked for so the differ can tell a radio's own
+// setting from its profile's.
+func TestReadLiveAsksForARadiosChannelValues(t *testing.T) {
+	f := fakeFromSet(t, renderFixture(t, "hap-ax3-home.yaml"))
+	menu, ok := render.MenuFor("/interface/wifi")
+	if !ok {
+		t.Fatal("no /interface/wifi menu")
+	}
+	var got []string
+	if _, err := ReadLive(context.Background(), &proplistSpy{Client: f, capture: &got}, []render.Menu{menu}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"channel.band", "channel.frequency", "channel.width"} {
+		if !contains(got, want) {
+			t.Errorf("the /interface/wifi proplist is missing %q", want)
+		}
+	}
+}
+
+// TestARadiosChannelValuesAreReadAside pins the live reader's split: the
+// channel values a radio prints go to Row.Inherited, never Row.Props, so
+// they never move a fingerprint or row digest. An empty printed value does
+// not enter Inherited.
+func TestARadiosChannelValuesAreReadAside(t *testing.T) {
+	menu, ok := render.MenuFor("/interface/wifi")
+	if !ok {
+		t.Fatal("no /interface/wifi menu")
+	}
+	mk := func(withValues bool) Live {
+		f := routeros.NewFake()
+		radio := routeros.Object{".id": "*w1", "name": "wifi1", "configuration": "aw-cfg-home-5g",
+			"disabled": "no", "comment": "aw:wifi:radio:5g"}
+		other := routeros.Object{".id": "*w2", "name": "wifi1-guest", "master-interface": "wifi1",
+			"configuration": "aw-cfg-guest-5g", "disabled": "no", "comment": "aw:wifi:if:guest:5g"}
+		if withValues {
+			radio["channel.band"] = bench5GHzBand
+			radio["channel.frequency"] = bench5GHzFrequency
+			radio["channel.width"] = bench5GHzWidth
+			other["channel.frequency"] = ""
+		}
+		f.Tables["interface/wifi"] = []routeros.Object{radio, other}
+		live, err := ReadLive(context.Background(), f, []render.Menu{menu})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return live
+	}
+	withValues, withoutValues := mk(true), mk(false)
+	withSt, _ := withValues.Menu("/interface/wifi")
+	withoutSt, _ := withoutValues.Menu("/interface/wifi")
+	values := []string{"channel.band", "channel.frequency", "channel.width"}
+	refs := []Ref{
+		{Kind: RefAW, Value: "wifi:radio:5g"},
+		{Kind: RefAW, Value: "wifi:if:guest:5g"},
+	}
+	for _, ref := range refs {
+		i := indexOfRow(withSt.Rows, ref)
+		j := indexOfRow(withoutSt.Rows, ref)
+		if i < 0 || j < 0 {
+			t.Fatalf("row %s missing: with = %v, without = %v", ref, withSt.Rows, withoutSt.Rows)
+		}
+		r, o := withSt.Rows[i], withoutSt.Rows[j]
+		if ref.Value == "wifi:radio:5g" {
+			for _, k := range values {
+				if _, ok := r.Props[k]; ok {
+					t.Errorf("%s entered Row.Props", k)
+				}
+				if r.Inherited[k] == "" {
+					t.Errorf("%s did not reach Row.Inherited", k)
+				}
+			}
+		} else {
+			if _, ok := r.Props["channel.frequency"]; ok {
+				t.Error("an empty channel.frequency entered Row.Props")
+			}
+			if _, ok := r.Inherited["channel.frequency"]; ok {
+				t.Error("an empty channel.frequency entered Row.Inherited")
+			}
+		}
+		if got, want := Fingerprint(menu, r.Props), Fingerprint(menu, o.Props); got != want {
+			t.Errorf("%s: Fingerprint moved: %s != %s", ref, got, want)
+		}
+		if got, want := rowDigest(menu, r.Props), rowDigest(menu, o.Props); got != want {
+			t.Errorf("%s: rowDigest moved: %s != %s", ref, got, want)
+		}
+	}
+}
+
 type proplistSpy struct {
 	routeros.Client
 	capture *[]string

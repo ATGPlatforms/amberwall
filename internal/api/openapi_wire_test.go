@@ -54,6 +54,7 @@ func (stubTakeover) Recover(context.Context, string, string, string) (takeover.S
 	return takeover.Status{}, takeover.ErrWrongState
 }
 func (stubTakeover) Abandon(context.Context, string) error { return takeover.ErrWrongState }
+func (stubTakeover) Close(context.Context) error           { return takeover.ErrWrongState }
 func (stubTakeover) Snapshot(context.Context, string) ([]byte, string, error) {
 	return nil, "", reconcile.ErrNotManaged
 }

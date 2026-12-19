@@ -72,8 +72,49 @@ func TestDescribeDriftGolden(t *testing.T) {
 	extra.Ref.Value = Fingerprint(filter.Menu, extra.Props)
 	filter.Rows = append(filter.Rows, extra)
 	setLiveMenu(&live, filter)
+	wifi := mustMenu(t, &live, "/interface/wifi")
+	radio := indexOfRow(wifi.Rows, Ref{Kind: RefAW, Value: "wifi:radio:5g"})
+	if radio < 0 {
+		t.Fatal("the 5 GHz radio row is missing")
+	}
+	wifi.Rows[radio].Inherited = map[string]string{
+		"channel.band":      "5ghz-ax",
+		"channel.frequency": "5865",
+		"channel.width":     "20mhz",
+	}
+	setLiveMenu(&live, wifi)
 	p := Diff(live, prev, Options{Previous: prev})
 	goldenCheck(t, "describe-drift.txt", renderLines(Describe(p, loadDoc(t, "hap-ax3-home.yaml"))))
+}
+
+// TestTheRadiosChannelWords pins how a radio's own channel settings read.
+func TestTheRadiosChannelWords(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		props map[string]string
+		want  string
+	}{
+		{
+			name:  "the radio's own settings are cleared",
+			props: map[string]string{"channel.frequency": render.NotSet, "channel.width": render.NotSet},
+			want:  "the channel settings made on the radio itself are cleared, so the channel Amberwall set applies again",
+		},
+		{
+			name:  "the radio has settings of its own",
+			props: map[string]string{"channel.frequency": "5865"},
+			want:  "it has channel settings of its own, which override the channel Amberwall set",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, rest := namedSummary(Op{Kind: OpSet, Menu: "/interface/wifi", Props: tc.props}, namer{})
+			if got != tc.want {
+				t.Errorf("summary = %q, want %q", got, tc.want)
+			}
+			if len(rest) != 0 {
+				t.Errorf("untaken properties = %v", rest)
+			}
+		})
+	}
 }
 
 // TestDescribeNamesEachRowSomeoneAdded is launch-safety spec O4: in every

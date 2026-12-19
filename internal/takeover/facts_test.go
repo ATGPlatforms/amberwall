@@ -161,16 +161,18 @@ func cableOutWords(picked string) string {
 }
 
 // TestTheChoiceRules is D2's table, one row per cell (spec §4.1):
-//   - F a port, side lan, P=F → nothing; P≠F → the internet-port-moves warning;
+//   - F a port, side lan, P=F → nothing, unless no cable is in F; P≠F → the
+//     internet-port-moves warning;
 //   - F a port, side wan/routed/unknown, P=F → nothing; P≠F → internet-port-stays
 //     (each side its own sentence — one row each);
 //   - F none → a free pick either way.
 //
 // The cable's sentences follow F's link, as the router read it. With no link
 // there, no cable is in F, so they say the cable isn't plugged in; with a
-// link, or with no link read for F, they say the cable is in F. In the last
-// three rows, Home lists F, ether2, so the refusal at that port speaks as well
-// as the warning.
+// link, or with no link read for F, they say the cable is in F. The cable's
+// sentence also covers the found port kept with no cable in it. In the three
+// rows whose found port is ether2 and whose pick is ether1, Home lists F,
+// ether2, so the refusal at that port speaks as well as the warning.
 func TestTheChoiceRules(t *testing.T) {
 	for _, c := range []struct {
 		name         string
@@ -213,6 +215,13 @@ func TestTheChoiceRules(t *testing.T) {
 				Message: "Your internet cable is in ether2 now, so ether2 can't be on a network during the set-up. " +
 					"Once the cable is in ether1, Amberwall offers a change that adds it to Home."}},
 			[]Problem{{Path: "wan.interface", Message: portMoveWords("ether2", "ether1")}}},
+		{"the found port kept, with no cable in it", sideLAN, "ether1",
+			map[string]bool{"ether1": false, "ether2": true}, "ether1", nil,
+			[]Problem{{Path: "wan.interface", Message: cableOutWords("ether1")}}},
+		{"the found port kept, with its cable in", sideLAN, "ether1", map[string]bool{"ether1": true}, "ether1", nil, nil},
+		{"the found port kept, its link not read", sideLAN, "ether1", map[string]bool{"ether2": true}, "ether1", nil, nil},
+		{"the found port kept with no cable in it, beside the router on its internet side", sideWAN, "ether1",
+			map[string]bool{"ether1": false}, "ether1", nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			pf, doc := basePreflight(), baseDoc(t)
@@ -261,4 +270,81 @@ func TestTheComputerOwnPortRule(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestTheClashSentenceNeedsEveryCondition is P7's sentence for an unreachable
+// ending when another router on the internet cable uses the same range as the
+// main network. It needs facts, an internet that was not connected at sign-in,
+// no upstream read, the computer on the router's own side, and a main network
+// overlapping the factory range.
+func TestTheClashSentenceNeedsEveryCondition(t *testing.T) {
+	clash := func(subnet string) string {
+		return "The router may be fine: its internet cable may go to another router that uses the same addresses, " + subnet +
+			", which cuts it off from the computer running Amberwall. A reset won't help while that cable is in: the " +
+			"router's factory settings use the same addresses. Unplug the router's internet cable, wait ten seconds, " +
+			`then press Check again. The guide's "If the wizard stops" section says how to choose another range ` +
+			"before you plug the cable back in."
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*Preflight, *intent.Document)
+		want   string
+	}{
+		{"everything holds", func(*Preflight, *intent.Document) {}, clash("192.168.88.0/24")},
+		{"the internet state is unknown", func(pf *Preflight, _ *intent.Document) { pf.Internet.State = "unknown" },
+			clash("192.168.88.0/24")},
+		{"the internet was connected at sign-in", func(pf *Preflight, _ *intent.Document) { pf.Internet.State = "connected" }, ""},
+		{"an upstream was read", func(pf *Preflight, _ *intent.Document) { pf.Host.UpstreamSubnet = "192.168.1.0/24" }, ""},
+		{"the computer is beside the router", func(pf *Preflight, _ *intent.Document) { pf.Host.Side = sideWAN }, ""},
+		{"the main network is clear of the factory range", func(_ *Preflight, doc *intent.Document) {
+			mainOn("10.10.0.0/24", "10.10.0.1", "10.10.0.100", "10.10.0.254")(doc)
+		}, ""},
+		{"the main network is inside the factory range", func(_ *Preflight, doc *intent.Document) {
+			mainOn("192.168.88.0/25", "192.168.88.1", "192.168.88.100", "192.168.88.126")(doc)
+		}, clash("192.168.88.0/25")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pf, doc := basePreflight(), baseDoc(t)
+			pf.Host.Side = sideLAN
+			pf.Internet = Internet{Port: "ether1", State: "configured"}
+			pf.Host.UpstreamSubnet = ""
+			tc.change(&pf, doc)
+			raw, err := doc.CanonicalJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			facts, err := json.Marshal(pf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, ok := upstreamClashMessage(&store.TakeoverJob{Intent: raw, Facts: facts})
+			if ok != (tc.want != "") || got != tc.want {
+				t.Errorf("upstreamClashMessage = %q, %v; want %q, %v", got, ok, tc.want, tc.want != "")
+			}
+		})
+	}
+	t.Run("rejoining the Wi-Fi comes first", func(t *testing.T) {
+		pf, doc := basePreflight(), baseDoc(t)
+		pf.Host.Side = sideLAN
+		pf.Internet = Internet{Port: "ether1", State: "configured"}
+		pf.Host.UpstreamSubnet = ""
+		pf.Host.OnWifi = true
+		raw, err := doc.CanonicalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		facts, err := json.Marshal(pf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		job := &store.TakeoverJob{Intent: raw, Facts: facts, HostIP: "192.168.88.20"}
+		got, ok := cutOffMessage(job)
+		want := `Connect the computer running Amberwall to your new Wi-Fi network, "MyHome", with the password you chose, then press Check again.`
+		if !ok || got != want {
+			t.Errorf("cutOffMessage = %q, %v; want the Wi-Fi sentence %q, not the clash one", got, ok, want)
+		}
+		if got == clash("192.168.88.0/24") {
+			t.Error("cutOffMessage gave the clash sentence ahead of the Wi-Fi one")
+		}
+	})
 }

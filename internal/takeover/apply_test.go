@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/ATGPlatforms/amberwall/internal/intent"
 	"github.com/ATGPlatforms/amberwall/internal/reconcile"
 	"github.com/ATGPlatforms/amberwall/internal/routeros"
+	"github.com/ATGPlatforms/amberwall/internal/routeros/sshtest"
 	"github.com/ATGPlatforms/amberwall/internal/store"
 )
 
@@ -893,6 +895,242 @@ func TestARenumberedRouterThatNeverComesBackSaysToUnplugTheCable(t *testing.T) {
 	}
 }
 
+// otherRouterAtSignIn is the shared fixture for P7's other router on the
+// internet cable: the computer at 192.168.88.20 behind ether2 of a bridge, the
+// router's internet configured on ether1 with no lease yet, and the main
+// network on 192.168.88.0/24. The returned lease func puts the given address
+// table on the router. The down flag makes both dial seams fail when set.
+func otherRouterAtSignIn(t *testing.T, c routeros.Client, down *atomic.Bool) (*Job, *sshtest.Server, func() []string, func(string)) {
+	t.Helper()
+	srv, facts, ran := hostSideConsole(t, hostReads{addresses: lanOnlyAddresses,
+		arp: hostARPRow("192.168.88.20", "02:AA:00:00:00:10", "bridge")})
+	facts.setInterfaces(bridgedInterfaces)
+	facts.setPrint(bridgeHostCommand+routeros.Quote("02:AA:00:00:00:10"),
+		"0 D  mac-address=02:AA:00:00:00:10 interface=ether2 bridge=bridge on-interface=ether2\n")
+	wanDownAtSignIn(facts)
+	lease := swapAddresses(srv, lanOnlyAddresses)
+	j, _ := testJobWith(t, c, srv, func(cfg *Config) {
+		hostAt("192.168.88.20")(cfg)
+		dial := cfg.DialSSH
+		cfg.DialSSH = func(ctx context.Context, sc routeros.SSHConfig) (*routeros.SSH, error) {
+			if down.Load() {
+				return nil, errors.New("dial tcp: connect: no route to host")
+			}
+			return dial(ctx, sc)
+		}
+		cfg.RESTFingerprint = func(context.Context, string) (string, error) {
+			if down.Load() {
+				return "", errors.New("dial tcp: connect: no route to host")
+			}
+			return testRESTFingerprint, nil
+		}
+	})
+	started := startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+	if host := hostOf(t, started); host.UpstreamSubnet != "" || host.Side != "lan" {
+		t.Fatalf("host at Start = %+v, want side lan and no upstream at sign-in", host)
+	}
+	if started.Facts == nil || started.Facts.Internet.State == "connected" {
+		t.Fatalf("internet at Start = %+v, want not connected", started.Facts)
+	}
+	putEdited(t, j, started, mainOn("192.168.88.0/24", "192.168.88.1", "192.168.88.100", "192.168.88.254"))
+	return j, srv, ran, lease
+}
+
+// TestConfirmRefusesTheRangeTheOtherRouterTookAfterTheReview is P7, bench 2:
+// the review passed with no upstream, and a lease that arrived since uses the
+// main network's range. Confirm looks at the internet side again before the
+// reset and refuses: the review's script comes off, the job stands down to
+// configured, and the reset never goes out.
+func TestConfirmRefusesTheRangeTheOtherRouterTookAfterTheReview(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down atomic.Bool
+	j, _, ran, lease := otherRouterAtSignIn(t, ax3Fake(), &down)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatalf("Review = %v, want the review to pass with no lease yet", err)
+	}
+	before := 0
+	for _, cmd := range ran() {
+		if cmd == removeFileCommand(ScriptName) {
+			before++
+		}
+	}
+	lease(clashingLease)
+	err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+	refusedWith(t, "Confirm", err, intent.Problem{Path: "networks[main].subnet",
+		Rule:    "network-overlaps-upstream",
+		Message: "Your other router already uses 192.168.88.0/24, so this router's networks can't use it too. Choose a different range."})
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.State != StateConfigured || st.Classification != ClassNothingChanged {
+		t.Errorf("job = state %s, classification %q; want configured, nothing-changed", st.State, st.Classification)
+	}
+	after := 0
+	for _, cmd := range ran() {
+		if strings.Contains(cmd, "reset-configuration") {
+			t.Errorf("the reset went out: %q", cmd)
+		}
+		if cmd == removeFileCommand(ScriptName) {
+			after++
+		}
+	}
+	if after != before+1 {
+		t.Errorf("removing the set-up file ran %d times, want once more than before (%d)", after, before)
+	}
+}
+
+// TestConfirmWithAKnownUpstreamReadsTheRouterNoFurther is P7's limit: when
+// sign-in already saw the upstream, the review's check stands and Confirm
+// does not dial the router to read its internet side again.
+func TestConfirmWithAKnownUpstreamReadsTheRouterNoFurther(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down atomic.Bool
+	srv, facts, _ := hostSideConsole(t, hostReads{addresses: bridgeLeaseAddresses,
+		arp: hostARPRow("192.168.1.197", "02:AA:00:00:00:10", "bridge")})
+	bridgeLeaseInternet(facts)
+	facts.setPrint(bridgeHostCommand+routeros.Quote("02:AA:00:00:00:10"),
+		"0 D  mac-address=02:AA:00:00:00:10 interface=ether2 bridge=bridge on-interface=ether2\n")
+	j, _ := testJobWith(t, ax3Fake(), srv, func(c *Config) {
+		hostAt("192.168.1.197")(c)
+		dial := c.DialSSH
+		c.DialSSH = func(ctx context.Context, sc routeros.SSHConfig) (*routeros.SSH, error) {
+			if down.Load() {
+				return nil, errors.New("dial tcp: connect: no route to host")
+			}
+			return dial(ctx, sc)
+		}
+		c.RESTFingerprint = func(context.Context, string) (string, error) {
+			if down.Load() {
+				return "", errors.New("dial tcp: connect: no route to host")
+			}
+			return testRESTFingerprint, nil
+		}
+	})
+	started := startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+	if host := hostOf(t, started); host.UpstreamSubnet != "192.168.1.0/24" {
+		t.Fatalf("host at Start = %+v, want the upstream 192.168.1.0/24", host)
+	}
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatal(err)
+	}
+	inner := srv.Exec
+	var mu sync.Mutex
+	var recorded []string
+	recording := true
+	srv.Exec = func(cmd string) (string, int) {
+		mu.Lock()
+		if recording {
+			recorded = append(recorded, cmd)
+			if strings.Contains(cmd, "reset-configuration") {
+				recording = false
+			}
+		}
+		mu.Unlock()
+		if strings.Contains(cmd, "reset-configuration") {
+			down.Store(true)
+			return "", 0
+		}
+		return inner(cmd)
+	}
+	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false); err != nil {
+		t.Fatal(err)
+	}
+	waitForState(t, j, StateFailed, 10*time.Second)
+	mu.Lock()
+	cmds := append([]string(nil), recorded...)
+	mu.Unlock()
+	sawReset := false
+	for _, cmd := range cmds {
+		if strings.Contains(cmd, "reset-configuration") {
+			sawReset = true
+			continue
+		}
+		if strings.HasPrefix(cmd, "/ip/address ") {
+			t.Errorf("Confirm read the router's addresses with a known upstream: %q", cmd)
+		}
+	}
+	if !sawReset {
+		t.Fatal("the reset never went out, so there was no window to read")
+	}
+}
+
+// TestAConfirmThatCannotReachTheRouterChangesNothing is P7's dial: Confirm's
+// look at the internet side is a dial, and a router that cannot be reached
+// leaves the job reviewed with nothing sent to the router.
+func TestAConfirmThatCannotReachTheRouterChangesNothing(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down atomic.Bool
+	j, _, ran, _ := otherRouterAtSignIn(t, ax3Fake(), &down)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatal(err)
+	}
+	down.Store(true)
+	err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+	if err == nil || errors.Is(err, ErrInvalidIntent) {
+		t.Fatalf("Confirm = %v, want a dial error rather than a refusal", err)
+	}
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.State != StateReviewed {
+		t.Errorf("state after the failed dial = %s, want reviewed", st.State)
+	}
+	for _, cmd := range ran() {
+		if strings.Contains(cmd, "reset-configuration") {
+			t.Errorf("the reset went out: %q", cmd)
+		}
+	}
+}
+
+// TestAClashThatCutsTheRouterOffSaysToUnplugItsInternetCable is P7's ending:
+// the router had no internet address at sign-in, another router on the cable
+// uses the main network's range, and the reset leaves the router unreachable.
+// The ending names the cable, and Check again still does while the router is
+// down.
+func TestAClashThatCutsTheRouterOffSaysToUnplugItsInternetCable(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down atomic.Bool
+	j, srv, _, _ := otherRouterAtSignIn(t, ax3Fake(), &down)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatalf("Review = %v, want the review to pass with no lease yet", err)
+	}
+	inner := srv.Exec
+	srv.Exec = func(cmd string) (string, int) {
+		if strings.Contains(cmd, "reset-configuration") {
+			down.Store(true)
+			return "", 0
+		}
+		return inner(cmd)
+	}
+	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false); err != nil {
+		t.Fatalf("Confirm = %v, want the set-up to start", err)
+	}
+	const want = "The router may be fine: its internet cable may go to another router that uses the same addresses, " +
+		"192.168.88.0/24, which cuts it off from the computer running Amberwall. A reset won't help while that " +
+		"cable is in: the router's factory settings use the same addresses. Unplug the router's internet cable, " +
+		"wait ten seconds, then press Check again. The guide's \"If the wizard stops\" section says how to choose " +
+		"another range before you plug the cable back in."
+	st := waitForState(t, j, StateFailed, 10*time.Second)
+	if st.Step != StepWait || st.Classification != ClassUnreachable || !st.CutOff || st.Error != want {
+		t.Errorf("job = step %s, classification %q, cutOff %v, error %q; want the wait step, unreachable, cut off, %q",
+			st.Step, st.Classification, st.CutOff, st.Error, want)
+	}
+	got, err := j.Recover(ctx, "ajay", "check", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Error != want || !got.CutOff || got.Classification != ClassUnreachable {
+		t.Errorf("Check again = classification %q, cutOff %v, error %q; want unreachable, cut off, %q",
+			got.Classification, got.CutOff, got.Error, want)
+	}
+}
+
 func TestASlowFirstProbeDoesNotEatTheWholeWait(t *testing.T) {
 	// A router that accepts TCP before it speaks SSH or TLS — observed booting
 	// CHR under QEMU — stalls a probe. Each probe is bounded on its own, so
@@ -1585,6 +1823,19 @@ func TestTheOldPortOfferNeverFailsTheTakeover(t *testing.T) {
 	ctx := context.Background()
 	logs := captureLog(t)
 	j := movedTakeover(t, "ether2", func(d *intent.Document) { d.Networks[1].DHCP.LeaseTime = "" })
+	// Sign-in saw the router's upstream, so Confirm's internet-side look does
+	// not run, and the invalid settings meet the rules only at the offer.
+	job := mustActive(t, j)
+	pf, _ := preflightOf(&job)
+	pf.Host.UpstreamSubnet = "192.168.1.0/24"
+	facts, err := json.Marshal(pf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.Facts = facts
+	if _, err := j.cfg.Store.Takeover.Put(ctx, job); err != nil {
+		t.Fatal(err)
+	}
 	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FocusOnMount } from "../components/FocusOnMount";
 import { HealthCard } from "../components/HealthCard";
 import { LoadFailed } from "../components/LoadFailed";
+import { OpenTakeoverCard, useOpenTakeover } from "../components/OpenTakeover";
 import { OutcomeRegion } from "../components/OutcomeRegion";
 import { StatusDot } from "../components/StatusDot";
 import { TechnicalDetails } from "../components/TechnicalDetails";
@@ -209,6 +210,7 @@ export function Connect() {
   useEffect(() => {
     refresh();
   }, []);
+  const openTakeover = useOpenTakeover(!!info && !info.configured);
   if (!info) {
     if (err) return <LoadFailed message={err} onRetry={refresh} />;
     return <main aria-busy="true">Loading…</main>;
@@ -449,6 +451,7 @@ export function Connect() {
         </>
       ) : (
         <>
+          {openTakeover !== null && <OpenTakeoverCard kind={openTakeover} />}
           {/* disconnect's own focus destination (Task 15): the dialog
               restored focus to the Disconnect button, and the re-read then
               replaced the whole branch that held it — this sentence is

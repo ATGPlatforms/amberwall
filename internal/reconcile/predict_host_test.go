@@ -270,6 +270,72 @@ func TestPredictWarnsOfARadioChangeOnTheAmberwallComputersBand(t *testing.T) {
 	}
 }
 
+// TestPredictWarnsWhenAnApplyClearsTheChannelOfTheAmberwallComputersRadio:
+// an apply that clears a radio's own channel settings (P6) moves that radio
+// to its profile's channel, so it warns as a channel change does. A document
+// edit cannot produce this operation, so the input comes from a live radio
+// with settings of its own. The other radio's clear and a computer on a
+// cable say nothing, and the clear never refuses.
+func TestPredictWarnsWhenAnApplyClearsTheChannelOfTheAmberwallComputersRadio(t *testing.T) {
+	cases := []struct {
+		name string
+		key  string
+		vals map[string]string
+		host HostAttachment
+		want []string
+	}{
+		{name: "its radio's own frequency", key: "wifi:radio:5g",
+			vals: map[string]string{
+				"channel.band":      bench5GHzBand,
+				"channel.frequency": "5865",
+				"channel.width":     bench5GHzWidth,
+			},
+			host: hostOnHome5, want: []string{hostRadio("5 GHz")}},
+		{name: "its radio's own width", key: "wifi:radio:2g",
+			vals: map[string]string{
+				"channel.band":  bench2GHzBand,
+				"channel.width": "20mhz",
+			},
+			host: hostOnGuest2, want: []string{hostRadio("2.4 GHz")}},
+		{name: "the other radio's own frequency", key: "wifi:radio:5g",
+			vals: map[string]string{
+				"channel.band":      bench5GHzBand,
+				"channel.frequency": "5865",
+				"channel.width":     bench5GHzWidth,
+			},
+			host: hostOnGuest2},
+		{name: "its radio's own frequency, the computer on a cable", key: "wifi:radio:5g",
+			vals: map[string]string{
+				"channel.band":      bench5GHzBand,
+				"channel.frequency": "5865",
+				"channel.width":     bench5GHzWidth,
+			},
+			host: HostAttachment{Port: "ether4"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := predictInputBetween(t, nil, nil)
+			withInherited(t, &in.Live, c.key, c.vals)
+			in.Plan = Diff(in.Live, in.Desired, Options{Previous: in.Desired})
+			ref := "aw:" + c.key
+			if !planHas(in.Plan, OpSet, ref) {
+				t.Fatalf("the plan does not set %s: %+v", ref, in.Plan.Ops)
+			}
+			in.Host = c.host
+			for _, strict := range []bool{false, true} {
+				in.Strict = strict
+				f := Predict(in)
+				if diff := cmp.Diff(c.want, ruleFindings(f, "host-radio")); diff != "" {
+					t.Errorf("Strict=%v: host-radio (-want +got):\n%s", strict, diff)
+				}
+				if got := findRule(f, "host-wifi"); got != nil {
+					t.Errorf("Strict=%v: host-wifi = %+v, want none", strict, got)
+				}
+			}
+		})
+	}
+}
+
 // reversePortOps returns in with the plan's network port operations in the
 // opposite order, every other operation where it was. The plan runs a moved
 // port's removal before its addition (Task 40a's freeHeldValuesFirst), and

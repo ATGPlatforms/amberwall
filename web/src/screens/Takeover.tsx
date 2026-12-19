@@ -563,6 +563,27 @@ export function phaseOf(st: TakeoverStatus | null, edited: boolean): Phase {
   }
 }
 
+// SettingsTextLink is the before-Amberwall text download, on the done step's
+// copy card and on a failed card (P3). The failed card has no full-backup
+// link: the backup is locked, and only a done take-over's `router
+// credentials` prints its password.
+function SettingsTextLink() {
+  return (
+    <ConfirmLink
+      href={api.snapshotUrl("export")}
+      download
+      className="aw-btn aw-btn-quiet"
+      title="Save a copy of the old settings?"
+      body="This downloads a copy of your router's old settings, including its old passwords, and records that you did."
+      confirmLabel="Download it"
+      cancelLabel="Not now"
+      confirmVariant="primary"
+    >
+      Download the settings as text
+    </ConfirmLink>
+  );
+}
+
 export function Takeover() {
   const [status, setStatus] = useState<TakeoverStatus | null>(null);
   const [review, setReview] = useState<TakeoverReview | null>(null);
@@ -638,6 +659,9 @@ export function Takeover() {
   // in the household's own words, and the row stays beside the step instead
   // of covering it.
   const [stopping, setStopping] = useState(false);
+  // Whether the failed card's close dialog is open (P3). Closing hides the
+  // set-up and returns the wizard to sign-in; nothing on the router changes.
+  const [closing, setClosing] = useState(false);
 
   // The sign-in form. Unlike Connect.tsx's one-shot connect, this screen
   // keeps the typed credentials in memory for as long as the wizard might
@@ -1298,23 +1322,56 @@ export function Takeover() {
   // startAgain is a local reset, not navigation (ruling R31): the failure
   // step already renders at /takeover, so a Link to that same route would
   // never remount or refetch, and GET /takeover would keep returning this
-  // same finished, restored job forever. The server itself has no trouble
-  // with a fresh POST /takeover over a finished job — Start() only refuses
-  // while one is still unfinished — so resetting the wizard's own status to
-  // "no job" is enough for phaseOf to read "signin" and show the sign-in
-  // form again. A reload before that happens shows this same restored card
-  // again (ruling R16), which just costs one more click.
+  // same job forever. The server itself has no trouble with a fresh POST
+  // /takeover once the set-up is closed — Start() only refuses while one is
+  // still unfinished — so resetting the wizard's own status to "no job" is
+  // enough for phaseOf to read "signin" and show the sign-in form again.
+  // The put-back card's Start again and the failed card's Close this set-up
+  // both close the set-up before resetToSignIn (P3), so a reload after
+  // either stays at sign-in rather than showing the old card again.
   const startAgain = () => {
     setErr("");
     setPw("");
     setStatus({ id: 0, active: false, state: "", step: "", startedAt: "", messages: [], needsPassword: false });
   };
 
+  // resetToSignIn drops this tab's own working copy and resets the wizard to
+  // sign-in. stopSetup and closeSetup both end here.
+  const resetToSignIn = () => {
+    setStopping(false);
+    setIntent("");
+    setEdited(false);
+    setReview(null);
+    setProgress(null);
+    startAgain();
+  };
+
+  // closeSetup is P3's way out after an ending: the server hides the set-up
+  // and keeps its credentials and its before-copy, and the wizard opens on
+  // sign-in. A 404 means it was already closed, which is just as good.
+  const closeSetup = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      await api.closeTakeover();
+    } catch (ex) {
+      if (!(ex instanceof ApiError && ex.status === 404)) {
+        setErr(errMsg(ex), technicalDetail(ex));
+        setBusy(false);
+        setClosing(false);
+        return;
+      }
+    }
+    setBusy(false);
+    setClosing(false);
+    resetToSignIn();
+  };
+
   // stopSetup is P12's door out. Before the reset nothing on the router has
   // been changed, so there is nothing to undo — but there is something to tidy
   // up: Job.Abandon closes the record, forgets the admin password and takes the
   // uploaded take-over script off the router, none of which closing the tab did.
-  // The four lines before startAgain drop this tab's own working copy.
+  // resetToSignIn then drops this tab's own working copy.
   const stopSetup = async () => {
     setBusy(true);
     setErr("");
@@ -1326,12 +1383,7 @@ export function Takeover() {
       return;
     }
     setBusy(false);
-    setStopping(false);
-    setIntent("");
-    setEdited(false);
-    setReview(null);
-    setProgress(null);
-    startAgain();
+    resetToSignIn();
   };
 
   // stopFooter is the control P12 puts on every wizard step before the reset —
@@ -1420,10 +1472,15 @@ export function Takeover() {
     // household (ruling PW-50): it is the panel's message, in plain words, not
     // an error's text under someone else's. So is an unreachable router's
     // when the server says the reset cut Amberwall's computer off from it
-    // (cutOff): the computer was on the Wi-Fi the set-up replaced, or the
-    // settings moved its network off its address, and the sentence says what
-    // to do in place of the reset button. With no sentence, the words stay.
+    // (cutOff): the computer was on the Wi-Fi the set-up replaced, the
+    // settings moved its network off its address, or another router on the
+    // internet cable uses the same range as the main network (P7), and the
+    // sentence says what to do in place of the reset button. With no
+    // sentence, the words stay.
     const serverSentence = c === "not-vouched" || (c === "unreachable" && status.cutOff === true && !!status.error);
+    // Whether the job kept a before-Amberwall copy (P3): only then does the
+    // card offer the old settings, and the close dialog say to save them.
+    const hasCopy = status.messages.some((m) => m.step === "snapshot" && m.status === "ok");
     return (
       <main className="aw-stack">
         <h2>Set up a router from scratch</h2>
@@ -1457,10 +1514,36 @@ export function Takeover() {
           {c === "unreachable" && (
             <Button variant="quiet" disabled={busy} onClick={() => recover("check")}>Check again</Button>
           )}
-          {c === "restored" && <Button variant="quiet" onClick={startAgain}>Start again</Button>}
+          {c !== "restored" && (
+            <Button variant="quiet" disabled={busy} onClick={() => setClosing(true)}>Close this set-up</Button>
+          )}
+          {c === "restored" && <Button variant="quiet" disabled={busy} onClick={closeSetup}>Start again</Button>}
           {err && <p className="err" role="alert">{err}</p>}
           <TechnicalDetails detail={errDetail} />
+          {hasCopy && (
+            <>
+              <h3>What your router had before</h3>
+              <p className="muted">
+                Amberwall kept a copy of your router's settings from before it started. It contains your old Wi-Fi
+                passwords, so keep it somewhere safe or delete it once you are happy.
+              </p>
+              <SettingsTextLink />
+            </>
+          )}
         </Card>
+        {closing && (
+          <ConfirmDialog
+            title="Close this set-up?"
+            confirmLabel="Close it"
+            cancelLabel="Keep it open"
+            confirmVariant="danger"
+            onConfirm={() => { void closeSetup(); }}
+            onCancel={() => setClosing(false)}
+          >
+            {"Nothing on your router changes. Amberwall stops showing this set-up, and the buttons on this step go with it." +
+              (hasCopy ? " If you might want the copy of your router's old settings, download it on this step first." : "")}
+          </ConfirmDialog>
+        )}
       </main>
     );
   }
@@ -1485,8 +1568,8 @@ export function Takeover() {
     (status.warnings ?? []).filter((w) => w.path === path).map((w) => w.message).join(" ");
 
   // The internet port's warning (Any MikroTik spec D2): the server's word
-  // about a pick that would move the household's internet, said under the
-  // field it is about.
+  // about a pick that would move the household's internet, or the kept port
+  // with no cable in it, said under the field it is about.
   const wanWarning = warningAt("wan.interface");
 
   // Where this browser says it is, offered beside a country or a time zone
@@ -2085,18 +2168,7 @@ export function Takeover() {
                   and an async dialog cannot guard a navigation it is still
                   open over. ConfirmLink always cancels the click, asks, and
                   on a yes starts the download as a detached anchor. */}
-              <ConfirmLink
-                href={api.snapshotUrl("export")}
-                download
-                className="aw-btn aw-btn-quiet"
-                title="Save a copy of the old settings?"
-                body="This downloads a copy of your router's old settings, including its old passwords, and records that you did."
-                confirmLabel="Download it"
-                cancelLabel="Not now"
-                confirmVariant="primary"
-              >
-                Download the settings as text
-              </ConfirmLink>
+              <SettingsTextLink />
               <ConfirmLink
                 href={api.snapshotUrl("backup")}
                 download

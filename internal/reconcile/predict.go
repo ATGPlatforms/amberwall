@@ -443,13 +443,20 @@ func (p *predictor) hostWifiRemoved() (Row, bool) {
 
 // hostRadioChanged reports whether the plan changes the radio the Amberwall
 // computer is connected through: the width, channel or band of its band's
-// channel row, or the country or power of its network's configuration on that
-// band. Every configuration on a band carries its radio's country and power.
+// channel row, a clear of its radio's own channel settings (P6), which moves
+// the radio back to that row's channel, or the country or power of its
+// network's configuration on that band. Every configuration on a band carries
+// its radio's country and power.
 func (p *predictor) hostRadioChanged() bool {
 	h := p.in.Host
 	channel := p.planSet("/interface/wifi/channel", "aw:wifi:ch:"+h.Band)
 	for _, prop := range []string{"width", "frequency", "band"} {
 		if _, ok := channel.Props[prop]; ok {
+			return true
+		}
+	}
+	for prop := range p.planSet("/interface/wifi", "aw:wifi:radio:"+h.Band).Props {
+		if strings.HasPrefix(prop, "channel.") {
 			return true
 		}
 	}

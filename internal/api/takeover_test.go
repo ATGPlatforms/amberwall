@@ -376,7 +376,7 @@ func TestStartWithoutAnAddressIs400NoRouterAddress(t *testing.T) {
 func TestEveryTakeoverRouteWordsAFailureForItsOp(t *testing.T) {
 	fail := errors.New("takeover: the router hung up")
 	tk := &fakeTakeover{statusErr: fail, startErr: fail, intentErr: fail, restoreErr: fail, reviewErr: fail,
-		confirmErr: fail, recoverErr: fail, abandonErr: fail, snapshotErr: fail}
+		confirmErr: fail, recoverErr: fail, abandonErr: fail, closeErr: fail, snapshotErr: fail}
 	ts, c, _ := testServerWithTakeover(t, tk)
 	setupAndLogin(t, c, ts.URL)
 	logs := captureLogs(t)
@@ -384,6 +384,7 @@ func TestEveryTakeoverRouteWordsAFailureForItsOp(t *testing.T) {
 		{"POST", "/api/v1/takeover", `{"host":"192.168.88.1","user":"admin","password":"pw"}`, opTakeoverStart, wantRouterFailed},
 		{"GET", "/api/v1/takeover", "", opTakeoverOther, wantRouterFailed},
 		{"DELETE", "/api/v1/takeover", "", opTakeoverOther, wantRouterFailed},
+		{"POST", "/api/v1/takeover/close", "", opTakeoverOther, wantRouterFailed},
 		{"PUT", "/api/v1/takeover/intent", `{"intent":"schemaVersion: 2\n"}`, opTakeoverOther, wantRouterFailed},
 		{"POST", "/api/v1/takeover/restore-saved", "", opTakeoverOther, wantRouterFailed},
 		{"POST", "/api/v1/takeover/review", "", opTakeoverReview, wantReviewFailed},
@@ -471,6 +472,52 @@ func TestAbandonRefusedIs409AndNotAudited(t *testing.T) {
 	}
 }
 
+// TestCloseTakeoverIs204AndAudited: closing a set-up that had ended changes
+// nothing on the router, so the audit row says only that it happened.
+func TestCloseTakeoverIs204AndAudited(t *testing.T) {
+	tk := &fakeTakeover{}
+	ts, c, st := testServerWithTakeover(t, tk)
+	setupAndLogin(t, c, ts.URL)
+	resp, _ := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", "")
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("close = %d, want 204", resp.StatusCode)
+	}
+	rows, err := st.Audit.List(context.Background(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) == 0 || rows[0].Action != "takeover.close" {
+		t.Fatalf("newest audit row = %+v, want action takeover.close", rows)
+	}
+}
+
+// TestCloseTakeoverRefusedIsNotAudited: a close the take-over refuses — in a
+// state that has not ended, or with no set-up at all — answers its own status
+// and is not written down as a set-up that was closed.
+func TestCloseTakeoverRefusedIsNotAudited(t *testing.T) {
+	tk := &fakeTakeover{closeErr: takeover.ErrWrongState}
+	ts, c, st := testServerWithTakeover(t, tk)
+	setupAndLogin(t, c, ts.URL)
+	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", "")
+	if resp.StatusCode != http.StatusConflict || out["error"] != "that step cannot run yet" {
+		t.Fatalf("close in the wrong state = %d %v, want 409 that step cannot run yet", resp.StatusCode, out)
+	}
+	tk.closeErr = takeover.ErrNoJob
+	resp, out = doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", "")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("close with no set-up = %d %v, want 404", resp.StatusCode, out)
+	}
+	rows, err := st.Audit.List(context.Background(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Action == "takeover.close" {
+			t.Errorf("a refused close was audited as %q", r.Action)
+		}
+	}
+}
+
 func TestTakeoverProgressReachesTheStream(t *testing.T) {
 	tk := &fakeTakeover{events: make(chan reconcile.Event, 4)}
 	ts, c, _ := testServerWithTakeover(t, tk)
@@ -550,6 +597,7 @@ type fakeTakeover struct {
 	wifiAcknowledged bool
 
 	statusErr, startErr, intentErr, reviewErr, confirmErr, recoverErr, abandonErr, snapshotErr, restoreErr error
+	closeErr                                                                                               error
 }
 
 func (f *fakeTakeover) Status(context.Context) (takeover.Status, error) { return f.status, f.statusErr }
@@ -590,6 +638,8 @@ func (f *fakeTakeover) Recover(_ context.Context, _, action, password string) (t
 }
 
 func (f *fakeTakeover) Abandon(context.Context, string) error { return f.abandonErr }
+
+func (f *fakeTakeover) Close(context.Context) error { return f.closeErr }
 
 func (f *fakeTakeover) Snapshot(_ context.Context, which string) ([]byte, string, error) {
 	f.which = which

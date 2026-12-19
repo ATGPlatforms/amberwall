@@ -491,6 +491,40 @@ func hostSideConsole(t *testing.T, r hostReads) (*sshtest.Server, *consoleFacts,
 	}
 }
 
+// wanDownAtSignIn is a router whose internet is configured on ether1 with no
+// lease yet: no active default route, and an enabled DHCP client on the port.
+func wanDownAtSignIn(facts *consoleFacts) {
+	facts.setPrint(routePrintCmd, "Flags: D - dynamic\n\n")
+	facts.setPrint(dhcpClientCmd, "0 name=client1 interface=ether1 add-default-route=yes\n")
+}
+
+// swapAddresses answers the router's address read from an atomic value: first
+// until the returned func is called, then whatever it is given. Every other
+// command goes to the Exec the server answered with before. It is called after
+// hostSideConsole, so the router's addresses can change between Start and
+// Review or Confirm without rebuilding the server.
+func swapAddresses(srv *sshtest.Server, first string) func(next string) {
+	inner := srv.Exec
+	var cur atomic.Value
+	cur.Store(first)
+	srv.Exec = func(cmd string) (string, int) {
+		if cmd == addressCommand {
+			return cur.Load().(string), 0
+		}
+		return inner(cmd)
+	}
+	return func(next string) { cur.Store(next) }
+}
+
+// lanOnlyAddresses is the router's factory bridge address alone: the internet
+// has no address and there is no upstream yet.
+const lanOnlyAddresses = "0   comment=defconf address=192.168.88.1/24 network=192.168.88.0 interface=bridge actual-interface=bridge vrf=main\r\n\r\n"
+
+// clashingLease is lanOnlyAddresses with a lease that arrived on the internet
+// port in the same range the main network uses.
+const clashingLease = "0   comment=defconf address=192.168.88.1/24 network=192.168.88.0 interface=bridge actual-interface=bridge vrf=main\r\n" +
+	"1 D address=192.168.88.57/24 network=192.168.88.0 interface=ether1 actual-interface=ether1 vrf=main\r\n\r\n"
+
 // hostAt is a Config tweak for a test whose router sees Amberwall's computer
 // at ip, in place of testJobOn's fixed 10.73.31.204.
 func hostAt(ip string) func(*Config) {

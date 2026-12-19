@@ -914,3 +914,49 @@ func TestReviewReadsTheUpstreamFromTheStoredGateway(t *testing.T) {
 		t.Errorf("host after the review = %+v, want the upstream 192.168.1.0/24, side lan and port ether2, as Start read them", host)
 	}
 }
+
+// TestAReviewRefusesTheRangeTheOtherRouterTookAfterSignIn is P7, bench 2: the
+// router had no internet address when the household signed in, and another
+// router on its internet cable has handed out a lease in the range the main
+// network uses since. Review's second look at the router sees it, refuses the
+// settings before anything reaches the router, and keeps the refreshed facts
+// with the failure.
+func TestAReviewRefusesTheRangeTheOtherRouterTookAfterSignIn(t *testing.T) {
+	ctx := context.Background()
+	srv, facts, _ := hostSideConsole(t, hostReads{addresses: lanOnlyAddresses,
+		arp: hostARPRow("192.168.88.20", "02:AA:00:00:00:10", "bridge")})
+	facts.setInterfaces(bridgedInterfaces)
+	facts.setPrint(bridgeHostCommand+routeros.Quote("02:AA:00:00:00:10"),
+		"0 D  mac-address=02:AA:00:00:00:10 interface=ether2 bridge=bridge on-interface=ether2\n")
+	wanDownAtSignIn(facts)
+	lease := swapAddresses(srv, lanOnlyAddresses)
+	j, _ := testJobWith(t, takenOverFake(), srv, hostAt("192.168.88.20"))
+	started := startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+	if host := hostOf(t, started); host.UpstreamSubnet != "" || host.Side != "lan" {
+		t.Fatalf("host at Start = %+v, want side lan and no upstream at sign-in", host)
+	}
+	if started.Facts == nil || started.Facts.Internet.State == "connected" {
+		t.Fatalf("internet at Start = %+v, want not connected", started.Facts)
+	}
+	putEdited(t, j, started, mainOn("192.168.88.0/24", "192.168.88.1", "192.168.88.100", "192.168.88.254"))
+	lease(clashingLease)
+	_, err := j.Review(ctx, "ajay", "")
+	refusedWith(t, "Review", err, intent.Problem{Path: "networks[main].subnet",
+		Rule:    "network-overlaps-upstream",
+		Message: "Your other router already uses 192.168.88.0/24, so this router's networks can't use it too. Choose a different range."})
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.State != StateConfigured {
+		t.Errorf("state after the refused review = %s, want configured", st.State)
+	}
+	if host := hostOf(t, st); host.UpstreamSubnet != "192.168.88.0/24" {
+		t.Errorf("host after the refused review = %+v, want the upstream the second look read kept", host)
+	}
+	for _, p := range st.Messages {
+		if p.Step == StepSnapshot {
+			t.Errorf("the review reported a snapshot before it refused: %+v", p)
+		}
+	}
+}

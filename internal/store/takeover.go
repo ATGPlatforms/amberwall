@@ -66,9 +66,9 @@ type TakeoverJob struct {
 	// Read by every read path; written by AppendMessage, PutWithMessage and
 	// ResetMessages alone — Put does not touch it, and says why.
 	Messages json.RawMessage
-	// Closed marks a finished job a Disconnect has closed. CloseFinished
-	// writes it alone, and any write of the row as unfinished puts it back to
-	// false: closed always means finished.
+	// Closed marks a finished job a Disconnect or a Close has closed.
+	// CloseFinished writes it alone, and any write of the row as unfinished
+	// puts it back to false: closed always means finished.
 	Closed bool
 }
 

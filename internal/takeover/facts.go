@@ -205,26 +205,68 @@ func renumberMessage(job *store.TakeoverJob) (string, bool) {
 		`", with the password you chose, so that it gets a new address.` + then, true
 }
 
+// upstreamClashWords is upstreamClashMessage's sentence, word for word, with
+// the main network's subnet to fill in.
+const upstreamClashWords = "The router may be fine: its internet cable may go to another router that uses the same addresses, %s, " +
+	"which cuts it off from the computer running Amberwall. A reset won't help while that cable is in: the router's " +
+	`factory settings use the same addresses. Unplug the router's internet cable, wait ten seconds, then press ` +
+	`Check again. The guide's "If the wizard stops" section says how to choose another range before you plug the cable back in.`
+
+// upstreamClashMessage is classify's sentence for a router that went quiet
+// because another router on its internet cable uses the same range as the main
+// network (P7, bench 2): the internet was not connected when the household
+// signed in, no upstream was read, the computer running Amberwall is on the
+// router's own side, and the main network overlaps the router's factory range.
+// That last condition is why a reset cannot help while the cable is in.
+func upstreamClashMessage(job *store.TakeoverJob) (string, bool) {
+	pf, ok := preflightOf(job)
+	if !ok || pf.Internet.State == "connected" || pf.Host.UpstreamSubnet != "" || pf.Host.Side != sideLAN {
+		return "", false
+	}
+	doc, err := intent.Load(job.Intent)
+	if err != nil {
+		return "", false
+	}
+	factory, err := netip.ParsePrefix(intent.DefaultMainSubnet)
+	if err != nil {
+		return "", false
+	}
+	for _, n := range doc.Networks {
+		if n.Kind != "main" {
+			continue
+		}
+		subnet, err := netip.ParsePrefix(n.Subnet)
+		if err != nil || !subnet.Overlaps(factory) {
+			return "", false
+		}
+		return fmt.Sprintf(upstreamClashWords, subnet.Masked().String()), true
+	}
+	return "", false
+}
+
 // portMoveWarnings is D2's move-the-cable warning (internet-port-moves),
 // placed at the internet port: the household picked another port than the
 // cable is in, and the router has no internet until the cable moves — which
 // the household does the moment the router restarts. Review repeats it above
 // the phrase. With no cable in the found port (cableOut), it says to plug the
-// cable in rather than move it.
+// cable in rather than move it, also when the household keeps that port: on
+// bench 2 the review said nothing, and the set-up then waited for an internet
+// with no cable (P5).
 func portMoveWarnings(doc *intent.Document, job *store.TakeoverJob) []Problem {
 	pf, ok := preflightOf(job)
-	if !ok || pf.Internet.Port == "" || pf.Host.Side != sideLAN {
+	if !ok || pf.Internet.Port == "" || pf.Host.Side != sideLAN || doc.WAN.Interface == "" {
 		return nil
 	}
-	if doc.WAN.Interface == "" || doc.WAN.Interface == pf.Internet.Port {
+	if cableOut(pf) {
+		msg := fmt.Sprintf("Your internet cable isn't plugged in now. When the router restarts, plug it into %s. Until you do, the router has no internet, and the set-up waits for it.",
+			doc.WAN.Interface)
+		return []Problem{{Path: "wan.interface", Message: msg}}
+	}
+	if doc.WAN.Interface == pf.Internet.Port {
 		return nil
 	}
 	msg := fmt.Sprintf("Your internet cable is in %s now. When the router restarts, move it to %s. Until you do, the router has no internet, and the set-up waits for it.",
 		pf.Internet.Port, doc.WAN.Interface)
-	if cableOut(pf) {
-		msg = fmt.Sprintf("Your internet cable isn't plugged in now. When the router restarts, plug it into %s. Until you do, the router has no internet, and the set-up waits for it.",
-			doc.WAN.Interface)
-	}
 	return []Problem{{Path: "wan.interface", Message: msg}}
 }
 
