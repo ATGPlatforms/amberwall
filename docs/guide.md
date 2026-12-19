@@ -55,6 +55,8 @@ There is no release yet, so these steps can't be followed until 0.1.0 is out (se
 
 On a Mac, the first time Amberwall connects to your router, macOS asks whether Docker may find devices on your local network. Choose **Allow**, then press **Look at my router** or **Connect** again: the try that made macOS ask doesn't get through. If you chose Don't Allow, allow Docker in System Settings, then Privacy & Security, then Local Network.
 
+On a Mac, if no browser can open Amberwall, not even one on the Mac itself, the macOS firewall may be blocking it. In System Settings, then Network, then Firewall, then Options, turn off "Block all incoming connections", and set Docker to allow incoming connections.
+
 Then go on to [First sign-in](#first-sign-in).
 
 ### Choosing the address
@@ -96,7 +98,7 @@ sudo chown 65532:65532 data
 
 ## First sign-in
 
-1. In a browser, open `https://` followed by your `AW_BIND_ADDR` and `:8443`, such as `https://192.168.88.20:8443`.
+1. In a browser, open `https://` followed by your `AW_BIND_ADDR` and `:8443`, such as `https://192.168.88.20:8443`. On a Mac, if the page doesn't open, see the firewall note in [Install](#install).
 2. The browser warns about the certificate. Amberwall made its own certificate when it first started, and no browser knows it, so every browser warns. Check that the certificate is Amberwall's before you go on:
    - On the computer running Amberwall, run:
 
