@@ -1339,9 +1339,14 @@ export function Takeover() {
   // The put-back card's Start again and the failed card's Close this set-up
   // both close the set-up before resetToSignIn (P3), so a reload after
   // either stays at sign-in rather than showing the old card again.
+  // The phrase and the tick are consent to the set-up they were given for.
+  // The next one may be another router, or the computer may have moved
+  // since, so both are cleared too (C13).
   const startAgain = () => {
     setErr("");
     setPw("");
+    setPhrase("");
+    setWifiAcknowledged(false);
     setStatus({ id: 0, active: false, state: "", step: "", startedAt: "", messages: [], needsPassword: false });
   };
 

@@ -798,6 +798,58 @@ test("after an expired review, a set-up stopped and started again reaches the ph
   expect(screen.queryByRole("button", { name: "Check it again" })).not.toBeInTheDocument();
 });
 
+// C13: the phrase and the Wi-Fi tick are consent to the set-up they were
+// typed for. A set-up closed and a new one started in the same tab must ask
+// for both again — the next one may be another router, or the computer may
+// have moved since.
+test("a closed set-up's next confirm step asks for the phrase and the tick again", async () => {
+  const at = (id: number, state: string, step: string) => ({
+    id, active: true, state, step, facts: wifiFacts, intent: maskedYaml,
+    messages: [], needsPassword: false,
+  });
+  let now: unknown = at(1, "reviewed", "render");
+  vi.stubGlobal("EventSource", FakeEventSource as unknown as typeof EventSource);
+  vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(url);
+    const method = init?.method ?? "GET";
+    const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    if (u.endsWith("/takeover/confirm")) {
+      now = { ...failedUnreachable, facts: wifiFacts, id: 1 };
+      return answer({ started: true });
+    }
+    if (u.endsWith("/takeover/close")) return new Response(null, { status: 204 });
+    if (u.endsWith("/takeover") && method === "POST") {
+      return answer({ ...at(2, "preflight", "preflight"), intent: intentYaml });
+    }
+    if (u.endsWith("/takeover/intent")) return answer(at(2, "configured", "preflight"));
+    if (u.endsWith("/takeover/review")) {
+      now = at(2, "reviewed", "render");
+      return answer({ dryRun: "", script: "", routerBackup: "aw-before-20260904-101500", phrase: "take over" });
+    }
+    if (u.endsWith("/intent/choices")) return answer(CHOICES);
+    if (u.endsWith("/takeover")) return answer(now);
+    return answer({}, 404);
+  }));
+  show();
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("checkbox", { name: wifiTick }));
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close this set-up" }));
+  await userEvent.click(screen.getByRole("button", { name: "Close it" }));
+  expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Router admin password"), "router-admin-password");
+  await userEvent.click(screen.getByRole("button", { name: "Look at my router" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(screen.getByLabelText("Wi-Fi password")).toHaveValue("amber-cedar-harbour-maple-42"));
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const next = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  expect(within(next).getByLabelText('Type "take over" to confirm')).toHaveValue("");
+  expect(within(next).getByRole("checkbox", { name: wifiTick })).not.toBeChecked();
+  expect(within(next).getByRole("button", { name: "Set up my router" })).toHaveAttribute("aria-disabled", "true");
+});
+
 // After a restart Amberwall holds no sign-in for the router, and the network
 // and review steps both sign in to it: Continue's review to check the
 // settings against the router, Set up my router to clear it. So both steps
