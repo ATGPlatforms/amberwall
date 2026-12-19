@@ -1270,6 +1270,25 @@ func namedSummary(op Op, n namer) (string, map[string]string) {
 		}
 	}
 	switch op.Menu {
+	case "/interface/wifi":
+		taken, inline := 0, false
+		for _, key := range []string{"channel.band", "channel.frequency", "channel.width"} {
+			v, ok := take(key)
+			if !ok {
+				continue
+			}
+			taken++
+			if v != render.NotSet {
+				inline = true
+			}
+		}
+		if taken > 0 {
+			if inline {
+				named = append(named, "it has channel settings of its own, which override the channel Amberwall set")
+			} else {
+				named = append(named, "the channel settings made on the radio itself are cleared, so the channel Amberwall set applies again")
+			}
+		}
 	case "/interface/wifi/channel":
 		if w, ok := take("width"); ok {
 			named = append(named, "channel width is now "+widthWords(w))

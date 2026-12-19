@@ -924,22 +924,57 @@ func Diff(live Live, dsr *render.ResourceSet, opts Options) Plan {
 			owner[i] = d
 			kept[d.ref.String()] = true
 			row := st.Rows[i]
-			if changed := changedProps(m, d.props, row.Props, prev[m.Script][d.ref.String()]); len(changed) > 0 {
+			radio := m.Script == "/interface/wifi" && strings.HasPrefix(awKey(d.ref), "wifi:radio:")
+			var inline map[string]string
+			if radio {
+				inline = inlineChannel(live, row)
+			}
+			changed := changedProps(m, d.props, row.Props, prev[m.Script][d.ref.String()])
+			if radio {
+				for k := range inline {
+					changed[k] = render.NotSet
+				}
+			}
+			if len(changed) > 0 {
+				prevVals := prevOf(m, changed, row.Props)
+				if radio {
+					for k, v := range inline {
+						if prevVals == nil {
+							prevVals = map[string]string{}
+						}
+						prevVals[k] = v
+					}
+				}
 				adds = append(adds, Op{Kind: OpSet, Menu: m.Script, Path: m.Path, Ref: d.ref.String(), ID: row.ID,
-					Props: changed, Prev: prevOf(m, changed, row.Props)})
+					Props: changed, Prev: prevVals})
 			}
 			// Drift is measured against the *previous* rendered set, never the
 			// new desired one, so an intended edit is not reported as someone
 			// else's change.
 			if p := prev[m.Script][d.ref.String()]; p != nil {
-				if foreign := changedProps(m, p, row.Props, p); len(foreign) > 0 {
+				foreign := changedProps(m, p, row.Props, p)
+				if radio {
+					for k := range inline {
+						foreign[k] = render.NotSet
+					}
+				}
+				if len(foreign) > 0 {
 					liveVals := map[string]string{}
 					for k := range foreign {
 						liveVals[k] = row.Props[k]
+						if radio {
+							if v, ok := inline[k]; ok {
+								liveVals[k] = v
+							}
+						}
+					}
+					fingerprint := Fingerprint(m, row.Props)
+					if radio {
+						fingerprint = radioFingerprint(m, row.Props, inline)
 					}
 					drift = append(drift, DriftItem{Menu: m.Script, Kind: DriftChanged, Key: awKey(d.ref),
 						Name:        driftName(d.ref),
-						Fingerprint: Fingerprint(m, row.Props), Live: liveVals, Want: wantOf(m, foreign)})
+						Fingerprint: fingerprint, Live: liveVals, Want: wantOf(m, foreign)})
 				}
 			}
 		}

@@ -1,6 +1,10 @@
 set	Change guest network isolation rule: action → drop
 		/ip/firewall/filter set aw:fw:fwd:guest-isolation action=drop
+set	Change the 5 GHz radio: the channel settings made on the radio itself are cleared, so the channel Amberwall set applies again
+		/interface/wifi set aw:wifi:radio:5g !channel.frequency !channel.width
 changed	guest network isolation rule was edited outside Amberwall: action → accept
 		/ip/firewall/filter changed action: accept → drop
 untagged	Someone added a protection rule outside Amberwall: to 203.0.113.9
 		/ip/firewall/filter untagged action=accept chain=forward dst-address=203.0.113.9
+changed	the 5 GHz radio was edited outside Amberwall: it has channel settings of its own, which override the channel Amberwall set
+		/interface/wifi changed channel.frequency: 5865 → none, channel.width: 20mhz → none

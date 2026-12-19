@@ -59,6 +59,10 @@ type Row struct {
 	// every menu that declares no ProfileRefs, and on the rows
 	// LiveFromRendered builds.
 	Profiles map[string]string
+	// Inherited carries the menu's Inherited values as printed, non-empty
+	// ones only. They are never in Props, so never compared, fingerprinted
+	// or hashed with them.
+	Inherited map[string]string
 }
 
 // MenuState is one menu's rows.
@@ -278,8 +282,12 @@ func boolPropSet(m render.Menu) map[string]bool {
 func proplist(m render.Menu) []string {
 	aliases := m.RESTAlias
 	seen := map[string]bool{}
+	fields := append([]string{".id", "comment"}, m.Props...)
+	fields = append(fields, m.Inherited...)
+	fields = append(fields, m.SkipFlags...)
+	fields = append(fields, m.ProfileRefs...)
 	var out []string
-	for _, p := range append(append(append([]string{".id", "comment"}, m.Props...), m.SkipFlags...), m.ProfileRefs...) {
+	for _, p := range fields {
 		if p == "" {
 			continue
 		}
@@ -363,7 +371,17 @@ func readMenu(ctx context.Context, c routeros.Client, m render.Menu) (MenuState,
 		}
 		nrow := normalizeRow(m, row)
 		props := map[string]string{}
+		var inherited map[string]string
 		for k, v := range nrow {
+			if containsProp(m.Inherited, k) {
+				if v != "" {
+					if inherited == nil {
+						inherited = map[string]string{}
+					}
+					inherited[k] = v
+				}
+				continue
+			}
 			// A write-only property must never enter Props (Row's
 			// contract, P7): RouterOS returns one for real to an account
 			// with the "sensitive" policy — which the amberwall service
@@ -399,7 +417,7 @@ func readMenu(ctx context.Context, c routeros.Client, m render.Menu) (MenuState,
 				props[p] = pooledAddress(props[p])
 			}
 		}
-		st.Rows = append(st.Rows, Row{Ref: ref, ID: row[".id"], Index: len(st.Rows), Props: props, Profiles: profiles})
+		st.Rows = append(st.Rows, Row{Ref: ref, ID: row[".id"], Index: len(st.Rows), Props: props, Profiles: profiles, Inherited: inherited})
 	}
 	return st, nil
 }

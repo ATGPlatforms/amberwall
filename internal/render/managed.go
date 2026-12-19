@@ -68,6 +68,13 @@ type Menu struct {
 	// names are unmeasured (the CHR runs no Wi-Fi package); the console
 	// names are asked for, and the bench's RC-29 checks the real spelling.
 	ProfileRefs []string
+	// Inherited lists properties a live row prints from the profile it uses,
+	// whether or not it sets them itself. RouterOS prints a radio's
+	// channel.* from its channel profile when the radio sets none, and the
+	// radio's own when it does (P6, bench 2). The live reader keeps them out
+	// of Props, in Row.Inherited; reconcile compares a radio's against its
+	// profile's.
+	Inherited []string
 	// WriteOnly lists properties RouterOS never returns — secrets (a
 	// passphrase, a private key), and the rare property a build accepts on
 	// a write but never reports back (see /ip/dns/forwarders below). They
@@ -415,7 +422,8 @@ var managed = []Menu{
 	{Script: "/interface/wifi", Identity: ByComment, NameProp: "name", ExclusiveUnder: "master-interface",
 		KeyPrefixes: []string{"wifi:radio:", "wifi:if:"}, KeyNeverWith: map[string]string{"wifi:radio:": "master-interface"},
 		Props: []string{"comment", "configuration", "disabled", "master-interface", "name"}, BoolProps: []string{"disabled"}, AbsentMeans: map[string]string{"disabled": "no"},
-		ProfileRefs: []string{"security", "channel", "datapath"}},
+		ProfileRefs: []string{"security", "channel", "datapath"},
+		Inherited:   []string{"channel.band", "channel.frequency", "channel.width"}},
 	// ── VPN ────────────────────────────────────────────────────────────────
 	// /interface/wireguard and /interface/wireguard/peers moved up into the
 	// interface block (just after /interface/pppoe-client) — see the comment
@@ -483,6 +491,7 @@ func (m Menu) clone() Menu {
 	m.Unsettable = cloneStrings(m.Unsettable)
 	m.NotFingerprinted = cloneStrings(m.NotFingerprinted)
 	m.KeyPrefixes = cloneStrings(m.KeyPrefixes)
+	m.Inherited = cloneStrings(m.Inherited)
 	if m.KeyNeverWith != nil {
 		never := make(map[string]string, len(m.KeyNeverWith))
 		for k, v := range m.KeyNeverWith {
