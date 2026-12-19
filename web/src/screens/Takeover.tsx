@@ -1472,9 +1472,11 @@ export function Takeover() {
     // household (ruling PW-50): it is the panel's message, in plain words, not
     // an error's text under someone else's. So is an unreachable router's
     // when the server says the reset cut Amberwall's computer off from it
-    // (cutOff): the computer was on the Wi-Fi the set-up replaced, or the
-    // settings moved its network off its address, and the sentence says what
-    // to do in place of the reset button. With no sentence, the words stay.
+    // (cutOff): the computer was on the Wi-Fi the set-up replaced, the
+    // settings moved its network off its address, or another router on the
+    // internet cable uses the same range as the main network (P7), and the
+    // sentence says what to do in place of the reset button. With no
+    // sentence, the words stay.
     const serverSentence = c === "not-vouched" || (c === "unreachable" && status.cutOff === true && !!status.error);
     // Whether the job kept a before-Amberwall copy (P3): only then does the
     // card offer the old settings, and the close dialog say to save them.

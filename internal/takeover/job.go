@@ -464,14 +464,15 @@ func (j *Job) latest(ctx context.Context) (store.TakeoverJob, bool, error) {
 }
 
 // current returns the job the wizard should answer about: latest's job, unless
-// a Disconnect closed it. A closed job is no set-up at all — the router it was
-// for is forgotten — so the wizard opens on the sign-in form rather than the
-// last set-up's ending. An unfinished job is never closed (CloseFinished writes
-// only rows that have ended, and a write that opens a row again clears the
-// mark), so what latest found is answered as it is. Snapshot and expireStale
-// keep latest: a closed job's "before Amberwall" copy stays downloadable, and
-// expireStale stands down only an unfinished review, which no Disconnect
-// closes.
+// a Disconnect or a Close (P3) closed it. A closed job is no set-up at all — a
+// Disconnect forgets the router it was for, and a Close puts away a set-up
+// that failed or was put back — so the wizard opens on the sign-in form rather
+// than the last set-up's ending. An unfinished job is never closed
+// (CloseFinished writes only rows that have ended, and a write that opens a
+// row again clears the mark), so what latest found is answered as it is.
+// Snapshot and expireStale keep latest: a closed job's "before Amberwall" copy
+// stays downloadable, and expireStale stands down only an unfinished review,
+// which neither a Disconnect nor a Close closes.
 func (j *Job) current(ctx context.Context) (store.TakeoverJob, bool, error) {
 	job, ok, err := j.latest(ctx)
 	if err != nil || !ok {

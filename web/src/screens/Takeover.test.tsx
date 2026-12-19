@@ -1881,8 +1881,9 @@ test("a certificate the router did not vouch for says Amberwall stopped, and off
 
 // An unreachable router the reset cut off from the computer running
 // Amberwall by design, as the status's cutOff says: the computer was on the
-// Wi-Fi the reset replaced, or the settings moved its network off its
-// address. The server's sentence says what to do, and it is the panel's own
+// Wi-Fi the reset replaced, the settings moved its network off its address,
+// or another router on the internet cable uses the same range as the main
+// network. The server's sentence says what to do, and it is the panel's own
 // sentence, as not-vouched's is, not an error's text under the reset-button
 // instructions. Any other job keeps the instructions, with its error as the
 // technical line: among them a computer on the Wi-Fi whose settings name no
