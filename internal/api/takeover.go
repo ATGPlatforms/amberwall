@@ -30,6 +30,7 @@ type Takeoverer interface {
 	Confirm(ctx context.Context, user, phrase, password string, wifiAcknowledged bool) error
 	Recover(ctx context.Context, user, action, password string) (takeover.Status, error)
 	Abandon(ctx context.Context, user string) error
+	Close(ctx context.Context) error
 	// Snapshot returns one of the pair kept before Amberwall touched the
 	// router — the decrypted text export or the binary backup — plus the
 	// filename a browser should save it as; see handleTakeoverSnapshot.
@@ -211,6 +212,18 @@ func (s *Server) handleTakeoverAbandon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "takeover.abandon", "the set-up was abandoned before it was confirmed")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleTakeoverClose is POST /takeover/close: hide a set-up that failed or
+// was put back. Nothing on the router changes, and the job keeps its
+// credentials and "before Amberwall" copy — see Job.Close.
+func (s *Server) handleTakeoverClose(w http.ResponseWriter, r *http.Request) {
+	if err := s.cfg.Takeover.Close(r.Context()); err != nil {
+		s.takeoverError(w, opTakeoverOther, err)
+		return
+	}
+	s.audit(r, "takeover.close", "a set-up that had ended was closed; nothing on the router changed")
 	w.WriteHeader(http.StatusNoContent)
 }
 
