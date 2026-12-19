@@ -146,12 +146,13 @@ func (f *consoleFacts) failPrint(cmd string) {
 	f.failing[cmd] = true
 }
 
-// exec answers the six print commands routeros.GetFactsSSH runs, and reports
-// whether cmd was one of them. Real hardware sends no "name" on a radio row
-// and suffixes each band with its widths (spike S1); terse output carries the
-// running and disabled state in the flag column rather than as properties.
-// The finder's overlay answers ahead of the fixed six, and a command
-// failPrint named answers with exit status 1.
+// exec answers the six print commands routeros.GetFactsSSH runs, and the
+// router's own addresses, and reports whether cmd was one of them. Real
+// hardware sends no "name" on a radio row and suffixes each band with its
+// widths (spike S1); terse output carries the running and disabled state in
+// the flag column rather than as properties. The finder's overlay answers
+// ahead of the fixed six, and a command failPrint named answers with exit
+// status 1.
 func (f *consoleFacts) exec(cmd string) (string, int, bool) {
 	f.mu.Lock()
 	board, version, deviceMode, interfaces, radios, memory := f.board, f.version, f.deviceMode, f.interfaces, f.radios, f.memory
@@ -184,6 +185,10 @@ func (f *consoleFacts) exec(cmd string) (string, int, bool) {
 		return interfaces, 0, true
 	case "/interface/wifi/radio/print terse":
 		return radios, 0, true
+	case addressCommand:
+		// A router lists its own addresses, as the factory bridge keeps them
+		// until something changes them (C7).
+		return lanOnlyAddresses, 0, true
 	}
 	return "", 0, false
 }
@@ -588,11 +593,9 @@ func sideFacts(t *testing.T, side string) []byte {
 }
 
 // onSide records in the latest job's preflight facts that Amberwall's
-// computer is on the given side of the router, as a preflight whose host read
-// worked would have, and keeps every other fact. routerConsole answers no
-// host read, so the side of a job it preflighted is unknown until this says
-// otherwise, and an unknown side looks for the router at the gateway first
-// (launch-safety spec T1).
+// computer is on the given side of the router and keeps every other fact. An
+// unknown side looks for the router at the gateway first (launch-safety spec
+// T1).
 func onSide(t *testing.T, st *store.Store, side string) {
 	t.Helper()
 	job := jobIn(t, st)
@@ -1116,6 +1119,9 @@ func factoryDefaultsConsole() func(string) (string, int) {
 			return "0 name=\"admin\" group=full\n", 0
 		case strings.Contains(cmd, "/system/identity"):
 			return "name: " + stockIdentity + "\n", 0
+		case cmd == addressCommand:
+			// The reset left the factory bridge address in place.
+			return lanOnlyAddresses, 0
 		}
 		return "", 0
 	}

@@ -347,6 +347,9 @@ func TestTryAgainSignsInWhereTheKeyAnswered(t *testing.T) {
 	// the gateway, so that is where the wizard found the router.
 	ctx := context.Background()
 	j, srv, _ := failedTakeover(t)
+	// Unknown side, as the test's premise needs: the router is looked for at
+	// the gateway first, then where the wizard found it (launch-safety spec T1).
+	onSide(t, j.cfg.Store, "")
 	srv.Exec = routerConsoleExec(srv) // the console answers normally again
 	job := lastJob(t, j)
 	silentAt(job.Gateway)(&j.cfg)
@@ -388,6 +391,9 @@ func TestTryAgainArmsTheFirstAddressWhenTheKeyAnswersNowhere(t *testing.T) {
 	// either, so the review fails.
 	ctx := context.Background()
 	j, _, _ := failedTakeover(t)
+	// Unknown side, as the test's premise needs: the first address the router
+	// is looked for at is the gateway (launch-safety spec T1).
+	onSide(t, j.cfg.Store, "")
 	job := lastJob(t, j)
 	j.cfg.DialSSH = silentDial
 	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err == nil {
@@ -615,6 +621,9 @@ func TestEveryAddressRefusingThePreviousSetDropsIt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			j, _, _ := failedTakeover(t)
+			// Unknown side, as the test's premise needs: Check again tries the
+			// gateway first and then where the wizard found the router (T1).
+			onSide(t, j.cfg.Store, "")
 			job := lastJob(t, j)
 			prev := holdingBothSets(t, j.cfg.Store, job.RouterHost)
 			current, previous := tc.current(t), tc.previous(t)
@@ -716,6 +725,9 @@ func TestTryAgainKeepsWhicheverSetAnswered(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			j, srv, _ := failedTakeover(t)
+			// Unknown side, as the test's premise needs: the router is looked
+			// for at the gateway first (launch-safety spec T1).
+			onSide(t, j.cfg.Store, "")
 			srv.Exec = routerConsoleExec(srv)
 			job := lastJob(t, j)
 			prev := holdingBothSets(t, j.cfg.Store, gone)
@@ -764,6 +776,9 @@ func TestAReviewAfterARestartSignsInWithThePreviousSet(t *testing.T) {
 	j, srv, _ := failedTakeover(t)
 	first := lastJob(t, j).Creds
 	srv.Exec = routerConsoleExec(srv)
+	// Unknown side, as the test's premise needs: the retry signs in at the
+	// gateway first and the review tries both addresses (launch-safety spec T1).
+	onSide(t, j.cfg.Store, "")
 	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatal(err)
 	}

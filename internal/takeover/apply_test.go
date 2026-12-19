@@ -1087,6 +1087,61 @@ func TestAConfirmThatCannotReachTheRouterChangesNothing(t *testing.T) {
 	}
 }
 
+// TestAConfirmWhoseSecondLookFailsChangesNothing is C7: Confirm's second
+// look at the router is its interface list, its addresses and its ARP table,
+// and a read that fails stops it before the reset. Nothing reaches the
+// router and the job stays reviewed, so pressing Set up my router again
+// works once the router answers.
+func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name   string
+		failed func(cmd string) bool
+	}{
+		{"the interface read fails", func(cmd string) bool { return cmd == interfacePrintCmd }},
+		{"the address read fails", func(cmd string) bool { return cmd == addressCommand }},
+		{"the neighbour read fails", func(cmd string) bool { return strings.HasPrefix(cmd, arpCommand) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+			var down atomic.Bool
+			j, srv, ran, lease := otherRouterAtSignIn(t, ax3Fake(), &down)
+			if _, err := j.Review(ctx, "ajay", ""); err != nil {
+				t.Fatalf("Review = %v, want the review to pass with no lease yet", err)
+			}
+			lease(clashingLease)
+			inner := srv.Exec
+			srv.Exec = func(cmd string) (string, int) {
+				if tc.failed(cmd) {
+					return "", 1
+				}
+				return inner(cmd)
+			}
+			err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+			if err == nil || errors.Is(err, ErrInvalidIntent) {
+				t.Fatalf("Confirm = %v, want the failed read rather than a refusal", err)
+			}
+			st, err := j.Status(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.State != StateReviewed {
+				t.Errorf("state after the failed read = %s, want reviewed", st.State)
+			}
+			for _, cmd := range ran() {
+				if strings.Contains(cmd, "reset-configuration") {
+					t.Errorf("the reset went out: %q", cmd)
+				}
+			}
+			srv.Exec = inner
+			err = j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+			refusedWith(t, "Confirm", err, intent.Problem{Path: "networks[main].subnet",
+				Rule:    "network-overlaps-upstream",
+				Message: "Your other router already uses 192.168.88.0/24, so this router's networks can't use it too. Choose a different range."})
+		})
+	}
+}
+
 // TestAClashThatCutsTheRouterOffSaysToUnplugItsInternetCable is P7's ending:
 // the router had no internet address at sign-in, another router on the cable
 // uses the main network's range, and the reset leaves the router unreachable.
@@ -1696,7 +1751,9 @@ func cableIn(t *testing.T, st *store.Store, port string) {
 func movedTakeover(t *testing.T, pick string, edit func(*intent.Document)) *Job {
 	t.Helper()
 	srv, _ := routerConsole(t)
-	j, st := testJobWith(t, internetOnEther2(), srv, nil)
+	// The computer is on the router's own side, inside the main network, so
+	// Confirm's second look keeps the side lan and the move to pick is allowed.
+	j, st := testJobWith(t, internetOnEther2(), srv, hostAt("192.168.88.20"))
 	startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
 	if _, err := j.Review(context.Background(), "ajay", ""); err != nil {
 		t.Fatal(err)
