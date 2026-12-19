@@ -924,7 +924,7 @@ func Diff(live Live, dsr *render.ResourceSet, opts Options) Plan {
 			owner[i] = d
 			kept[d.ref.String()] = true
 			row := st.Rows[i]
-			radio := m.Script == "/interface/wifi" && strings.HasPrefix(awKey(d.ref), "wifi:radio:")
+			radio := isRadioRow(m, d.ref)
 			var inline map[string]string
 			if radio {
 				inline = inlineChannel(live, row)

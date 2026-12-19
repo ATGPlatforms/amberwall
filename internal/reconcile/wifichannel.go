@@ -22,9 +22,10 @@ import (
 // profile is missing. It also returns nil when every printed value equals its
 // profile's.
 //
-// Live.Hash deliberately leaves these values out. If an inline override
-// appears between a review and its apply, the next drift check reports it; if
-// one disappears in that time, the apply's clear does nothing.
+// Live.Hash includes what this returns for each radio, so a channel set by
+// hand on a radio between a review and its apply makes the apply refuse as out
+// of date (the review of #17, C3). An inline value that appears after the
+// apply's own read is the next drift check's.
 func inlineChannel(live Live, row Row) map[string]string {
 	if row.Profiles["channel"] != "" {
 		return nil
@@ -49,6 +50,11 @@ func inlineChannel(live Live, row Row) map[string]string {
 		out[key] = printed
 	}
 	return out
+}
+
+// isRadioRow reports whether ref names a managed physical radio in menu m.
+func isRadioRow(m render.Menu, ref Ref) bool {
+	return m.Script == "/interface/wifi" && strings.HasPrefix(awKey(ref), "wifi:radio:")
 }
 
 func wifiRowNamed(live Live, menu, name string) (Row, bool) {

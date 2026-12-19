@@ -372,6 +372,70 @@ func TestApplyRefusesAStalePreview(t *testing.T) {
 	waitForApply(t, m)
 }
 
+// TestApplyRefusesAPreviewWhenARadioGetsItsOwnChannel: someone sets a width
+// on a radio by hand while the review is open. The apply refuses as out of
+// date, writes nothing and leaves no lock held (the review of #17, C3).
+func TestApplyRefusesAPreviewWhenARadioGetsItsOwnChannel(t *testing.T) {
+	ctx := context.Background()
+	m, _, f := managedManager(t)
+	p, err := m.Preview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, row := range f.Tables["interface/wifi"] {
+		if row["comment"] == "aw:wifi:radio:5g" {
+			row["channel.width"] = "20mhz"
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("/interface/wifi row aw:wifi:radio:5g is missing from the fake")
+	}
+	calls := len(f.Calls)
+	err = m.StartApply(ctx, "ajay", p.LiveHash, false)
+	if !errors.Is(err, ErrStaleHash) {
+		t.Fatalf("stale apply = %v, want ErrStaleHash", err)
+	}
+	for _, c := range f.Calls[calls:] {
+		if !strings.HasPrefix(c, "print ") {
+			t.Errorf("call %q after the review, want only prints: a refused apply must write nothing", c)
+		}
+	}
+	if m.ApplyState().Running {
+		t.Error("a refused apply must not leave the lock held")
+	}
+}
+
+// TestAReviewOfCleanRadiosIsNotOutOfDate: a radio with no settings of its own
+// prints its profile's values. Those are not drift, so a review taken then
+// still applies (the review of #17, C3).
+func TestAReviewOfCleanRadiosIsNotOutOfDate(t *testing.T) {
+	ctx := context.Background()
+	m, _, f := managedManager(t)
+	for _, row := range f.Tables["interface/wifi"] {
+		switch row["comment"] {
+		case "aw:wifi:radio:5g":
+			row["channel.band"] = bench5GHzBand
+			row["channel.frequency"] = bench5GHzFrequency
+			row["channel.width"] = bench5GHzWidth
+		case "aw:wifi:radio:2g":
+			row["channel.band"] = bench2GHzBand
+			row["channel.width"] = bench2GHzWidth
+		}
+	}
+	p, err := m.Preview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.newGuard = func(GuardKind, int64) Guard { return &recordingGuard{kind: GuardSafeMode} }
+	if err := m.StartApply(ctx, "ajay", p.LiveHash, false); err != nil {
+		t.Fatalf("apply of a reviewed clean router = %v, want nil", err)
+	}
+	waitForApply(t, m)
+}
+
 // TestApplyThatWaitedForSafeModeChecksTheRouterAgain: someone holds safe mode
 // when the household applies a reviewed change (WinBox, or a restart in the
 // middle of an apply), so Apply waits, and once safe mode opens it reads the

@@ -321,3 +321,71 @@ func TestARadiosChannelIsComparedOnlyAgainstItsOwnProfile(t *testing.T) {
 		})
 	}
 }
+
+func TestLiveHashSeesARadiosOwnChannel(t *testing.T) {
+	prev := renderFixture(t, "hap-ax3-home.yaml")
+	plain := liveOf(t, prev).Hash()
+	hashWith := func(key string, vals map[string]string) string {
+		live := liveOf(t, prev)
+		withInherited(t, &live, key, vals)
+		return live.Hash()
+	}
+	t.Run("the profile's own values", func(t *testing.T) {
+		got := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     bench5GHzWidth,
+		})
+		if got != plain {
+			t.Errorf("a radio printing its profile's own values moved the hash: %s, want %s", got, plain)
+		}
+	})
+	t.Run("a width of its own", func(t *testing.T) {
+		got := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     "20mhz",
+		})
+		if got == plain {
+			t.Error("a radio's own width did not move the hash")
+		}
+	})
+	t.Run("another width of its own", func(t *testing.T) {
+		got := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     "40mhz",
+		})
+		if got == plain {
+			t.Error("another radio width did not move the hash")
+		}
+		if other := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     "20mhz",
+		}); got == other {
+			t.Error("two different radio widths share a hash")
+		}
+	})
+	t.Run("the guest interface's values", func(t *testing.T) {
+		got := hashWith("wifi:if:guest:5g", map[string]string{
+			"channel.width": "20mhz",
+		})
+		if got != plain {
+			t.Errorf("a guest interface's own width moved the hash: %s, want %s", got, plain)
+		}
+	})
+	t.Run("two values of its own, hashed again and again", func(t *testing.T) {
+		live := liveOf(t, prev)
+		withInherited(t, &live, "wifi:radio:5g", map[string]string{
+			"channel.frequency": "5865",
+			"channel.width":     "20mhz",
+		})
+		first := live.Hash()
+		for i := range 20 {
+			if got := live.Hash(); got != first {
+				t.Fatalf("hash call %d = %s, want %s: map order must not reach the hash", i+1, got, first)
+			}
+		}
+	})
+}
