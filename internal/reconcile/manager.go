@@ -300,6 +300,11 @@ type Manager struct {
 	// address (launch-safety spec T4), under mu.
 	hostAddr hostAddrCache
 
+	// hostQueued is the moved address an update was last queued for
+	// (checkHostAddress), under mu: the same address is not queued twice, so
+	// a discarded update stays discarded.
+	hostQueued string
+
 	// seams: replaced in tests only.
 	newGuard         func(kind GuardKind, stamp int64) Guard
 	probeFor         func(ctx context.Context, doc *intentDocForProbe, plan Plan) (probe func(context.Context) ProbeResult, before func(context.Context))

@@ -533,10 +533,14 @@ func parseHHMM(s string) (int, int, bool) {
 // A tick fires every second regardless, so gating dueDaily on it costs at
 // most one second of latency in production and changes nothing about when a
 // real deployment's daily check actually runs.
+//
+// A tick also checks whether Amberwall's own address has moved, once every
+// hostAddressCheckEvery (checkHostAddress).
 func (m *Manager) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	var lastDaily time.Time
+	lastHost := m.clock()
 	// runCheck's failure path emits whatever is already stored — untouched —
 	// with Error set, rather than a synthetic empty-but-clean report (I6,
 	// whole-branch review): the stored report and the config_drift alarm are
@@ -596,6 +600,10 @@ func (m *Manager) Run(ctx context.Context) {
 					// drift check.
 					m.dailyAudit(ctx)
 				}
+			}
+			if at := m.clock(); at.Sub(lastHost) >= hostAddressCheckEvery {
+				lastHost = at
+				m.checkHostAddress(ctx)
 			}
 		}
 	}

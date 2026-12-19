@@ -20,6 +20,10 @@ const hostAddressCacheFor = 10 * time.Minute
 // open. A var so a test can shrink it, the same way routerReadBound is.
 var hostAddressReadBound = 15 * time.Second
 
+// hostAddressCheckEvery is how often Run checks whether Amberwall's own
+// address has moved (P8, bench 2). A var so a test can shrink it.
+var hostAddressCheckEvery = 15 * time.Minute
+
 // hostAddrCache is the router's last answer to hostAddress.
 type hostAddrCache struct {
 	addr     string    // the address the router reported
@@ -80,4 +84,60 @@ func (m *Manager) readHostAddress(ctx context.Context) (string, error) {
 	}
 	defer func() { _ = s.Close() }()
 	return routeros.SessionAddress(ctx, s, takeoverServiceUser)
+}
+
+// checkHostAddress notices when Amberwall's own address has moved and queues
+// the current version for review, so the household can give the router the
+// new one (P8, bench 2): before this, a move went unnoticed until the next
+// apply, and the router's rules still named the old address.
+//
+// The queued change is the current version again, whose review renders with
+// the address the router reports and says so (host-address-changed). It never
+// overwrites a pending change. It queues an address once, so a discarded
+// update stays discarded until the address moves again or Amberwall restarts.
+// Its cost is one sign-in every 15 minutes: the router logs it, and it
+// schedules a drift check.
+func (m *Manager) checkHostAddress(ctx context.Context) {
+	if m.cfg.HostIPOverride != "" || m.cfg.SSH == nil {
+		return
+	}
+	if err := m.comparesRouter(ctx); err != nil {
+		return
+	}
+	if err := m.applyBusy(); err != nil && !errors.Is(err, ErrListsSyncing) {
+		return
+	}
+	if _, pending, err := m.cfg.Store.Drafts.Get(ctx); err != nil || pending {
+		return
+	}
+	addr, err := m.readHostAddress(ctx)
+	if err != nil {
+		slog.Debug("Amberwall could not read its own address from the router", "err", err)
+		return
+	}
+	recorded, _, err := m.cfg.Store.Settings.Get(ctx, SettingHostIP)
+	if err != nil {
+		slog.Debug("Amberwall could not read its recorded address", "err", err)
+		return
+	}
+	m.mu.Lock()
+	m.hostAddr = hostAddrCache{addr: addr, at: m.cfg.Now(), recorded: recorded}
+	same := addr == recorded
+	if same {
+		m.hostQueued = ""
+	}
+	queued := m.hostQueued
+	m.mu.Unlock()
+	if same || addr == queued {
+		return
+	}
+	if _, err := m.Finish(ctx, "amberwall"); err != nil {
+		slog.Debug("Amberwall could not queue a change for its own address", "err", err)
+		return
+	}
+	m.mu.Lock()
+	m.hostQueued = addr
+	m.mu.Unlock()
+	slog.Info("Amberwall's own address moved; a change that gives the router the new one is waiting for review",
+		"was", recorded, "now", addr)
 }
