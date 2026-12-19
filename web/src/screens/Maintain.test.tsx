@@ -1971,7 +1971,7 @@ test("after a restart, the pending change says it is what is still to do", async
   emitApply(listeners, { phase: "aborted", index: 1, total: 1, message: failedCheck, outcome: "restarted",
     warnings: [warning], draft: true });
   const sentence = "Your router restarted during the change, so it may have kept part of it. The pending change " +
-    "above is what is still to do: apply it to finish the change. Discarding it would leave the part your router kept.";
+    "above is what is still to do: apply it to finish the change. Discarding it leaves your router as the restart left it.";
   await waitFor(() => saysOutcome(card, sentence, failedCheck));
   const line = within(card).getByRole("status");
   const change = within(card).getByText(preview.lines[0].text);

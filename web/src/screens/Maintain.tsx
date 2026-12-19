@@ -135,7 +135,7 @@ function failedChangeSentence(p: ApplyProgress, pendingAbove: boolean, pendingEm
       }
       return pendingAbove
         ? "Your router restarted during the change, so it may have kept part of it. The pending change above is " +
-          "what is still to do: apply it to finish the change. Discarding it would leave the part your router kept."
+          "what is still to do: apply it to finish the change. Discarding it leaves your router as the restart left it."
         : "Your router restarted during the change, so it may have kept part of it. Try the change again to finish it.";
     case "unconfirmed":
       return "The change did not work, and Amberwall could not confirm your router was put back.";
