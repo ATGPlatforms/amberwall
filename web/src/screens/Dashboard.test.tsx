@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -555,4 +555,71 @@ test("a failed alarms read never reads as 'All quiet.' under the new count", asy
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("new-phone")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+// P3: with no router configured, Home points at an open set-up instead of
+// promising there is none. The status read names no router; the take-over
+// read says a failed one is waiting.
+const unconfiguredStatus: Status = {
+  ...status,
+  router: { ...status.router, configured: false },
+};
+const takeoverJob = (state: string) => ({ active: true, state, step: "", messages: [], needsPassword: false });
+
+function tick(): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, 0);
+  return promise;
+}
+
+function mockHome(state: string) {
+  vi.stubGlobal("EventSource", FakeEventSource as unknown as typeof EventSource);
+  const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+    const u = String(url);
+    if (u.includes("/status")) return new Response(JSON.stringify(unconfiguredStatus), { status: 200 });
+    if (u.includes("/takeover")) return new Response(JSON.stringify(takeoverJob(state)), { status: 200 });
+    if (u.includes("/dns/summary")) {
+      return new Response(JSON.stringify({ window: "24h", total: 0, blocked: 0, devices: [], topBlocked: [] }), { status: 200 });
+    }
+    return new Response("[]", { status: 200 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+test("Home links to a failed set-up instead of saying no router is connected", async () => {
+  mockHome("failed");
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  expect(await screen.findByText("Your router set-up did not finish")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open it →" })).toHaveAttribute("href", "/takeover");
+  expect(screen.queryByText("No router connected")).not.toBeInTheDocument();
+});
+
+test("Home with no router and no open set-up says no router is connected", async () => {
+  const fetchMock = mockHome("");
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  expect(await screen.findByText("No router connected")).toBeInTheDocument();
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/takeover"))).toBe(true));
+  await act(async () => {
+    await tick();
+  });
+  expect(screen.queryByText("Your router set-up did not finish")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Open it →" })).not.toBeInTheDocument();
+});
+
+test("Home with a configured router never reads /takeover", async () => {
+  vi.stubGlobal("EventSource", FakeEventSource as unknown as typeof EventSource);
+  const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+    const u = String(url);
+    if (u.includes("/status")) return new Response(JSON.stringify(status), { status: 200 });
+    if (u.includes("/dns/summary")) {
+      return new Response(JSON.stringify({ window: "24h", total: 0, blocked: 0, devices: [], topBlocked: [] }), { status: 200 });
+    }
+    return new Response("[]", { status: 200 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  expect(await screen.findByText("Internet")).toBeInTheDocument();
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/status"))).toBe(true));
+  expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/takeover"))).toBe(false);
 });

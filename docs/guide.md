@@ -116,7 +116,7 @@ The setup code works once, and changes when Amberwall restarts. While no account
 
 The wizard signs in to your router, shows what it found and asks you a few questions. Then it resets the router and sets it up. Read [Before you start](#before-you-start) first.
 
-To open the wizard, choose **Set up a router** in the menu. When no router is connected, the **Home** screen says **No router connected** and leads to the **Router** screen, whose **Set up a router from scratch** card opens the wizard too.
+To open the wizard, choose **Set up a router** in the menu. When no router is connected, the **Home** screen says **No router connected** and leads to the **Router** screen, whose **Set up a router from scratch** card opens the wizard too. While a set-up is under way, or one did not finish, the **Home** and **Router** screens say so instead, with a link back to it.
 
 The wizard follows the set-up as Amberwall has it, not as your browser left it: if you reload the page, or open the wizard on another device, it shows the step the set-up has reached.
 

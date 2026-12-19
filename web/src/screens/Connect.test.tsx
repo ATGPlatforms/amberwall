@@ -1412,3 +1412,48 @@ test.each(STILL_SAYS)(
     }
   },
 );
+
+function mockRouterWithTakeover(info: Record<string, unknown>, state: string) {
+  const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+    const u = String(url);
+    if (u.includes("/takeover")) {
+      return new Response(
+        JSON.stringify({ active: true, state, step: "", messages: [], needsPassword: false }),
+        { status: 200 },
+      );
+    }
+    if (u.includes("/router")) return new Response(JSON.stringify(info), { status: 200 });
+    return new Response(JSON.stringify({}), { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function tick(): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, 0);
+  return promise;
+}
+
+test("an unconfigured Router screen leads to a reviewed set-up above the doors", async () => {
+  mockRouterWithTakeover(unconfigured, "reviewed");
+  render(<MemoryRouter><Connect /></MemoryRouter>);
+  expect(await screen.findByText("A router set-up is under way")).toBeInTheDocument();
+  const open = screen.getByRole("link", { name: "Open it →" });
+  expect(open).toHaveAttribute("href", "/takeover");
+  const scratch = screen.getByRole("heading", { name: "Set up a router from scratch" });
+  expect(open.compareDocumentPosition(scratch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("an unconfigured Router screen with no set-up shows no set-up card", async () => {
+  const fetchMock = mockRouterWithTakeover(unconfigured, "");
+  render(<MemoryRouter><Connect /></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/takeover"))).toBe(true));
+  await act(async () => {
+    await tick();
+  });
+  expect(screen.queryByText("A router set-up is under way")).not.toBeInTheDocument();
+  expect(screen.queryByText("Your router set-up did not finish")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Open it →" })).not.toBeInTheDocument();
+});

@@ -291,6 +291,11 @@ const exemptions: Record<string, string> = {
   // failure the filter offers no device names and every row still shows —
   // the unfiltered log is the whole truth.
   "screens/Protect.tsx:dnsSummary": "lookup-log filter's device options: on failure the filter offers no names and every row still shows; no false claim",
+  // Home and Router read the open set-up only after the gating status read
+  // says no router is configured. A failed take-over read leaves today's
+  // card standing, which is the configured flag's own claim, not a claim
+  // about any set-up.
+  "components/OpenTakeover.tsx:takeover": "the open set-up banner on Home and Router: a failed read leaves today's card, the gating status read's own claim about the router",
 };
 
 test("no .catch on a read is empty or parks an empty literal, unless exempted with a reason", () => {
