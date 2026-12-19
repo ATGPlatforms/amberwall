@@ -2059,6 +2059,23 @@ test("a failed set-up can be closed, and the wizard opens on sign-in", async () 
   expect(JSON.parse(body)).toEqual({ jobId: 7 });
 });
 
+// C14: two presses that land before React re-renders must post the close
+// only once.
+test("pressing Close it twice closes once", async () => {
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => (u.endsWith("/takeover/close") ? new Response(null, { status: 204 }) : {}),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close this set-up" }));
+  const closeIt = screen.getByRole("button", { name: "Close it" });
+  fireEvent.click(closeIt);
+  fireEvent.click(closeIt);
+  await waitFor(() => expect(screen.getByLabelText("Router address")).toBeInTheDocument());
+  expect(screen.getByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/close"]);
+});
+
 test("closing a set-up that is already closed still opens sign-in", async () => {
   mockTakeover(failedUnreachable, {
     onPost: (u) => (u.endsWith("/takeover/close")

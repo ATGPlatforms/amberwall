@@ -662,6 +662,9 @@ export function Takeover() {
   // Whether the failed card's close dialog is open (P3). Closing hides the
   // set-up and returns the wizard to sign-in; nothing on the router changes.
   const [closing, setClosing] = useState(false);
+  // Whether a close request is in flight (C14). A ref, not state, so a second
+  // press landing before React re-renders sees it at once.
+  const closeInFlight = useRef(false);
 
   // The sign-in form. Unlike Connect.tsx's one-shot connect, this screen
   // keeps the typed credentials in memory for as long as the wizard might
@@ -1383,29 +1386,38 @@ export function Takeover() {
   // and keeps its credentials and its before-copy, and the wizard opens on
   // sign-in. A 404 means it was already closed, which is just as good. A 409
   // job-changed means the page was out of date: the dialog closes and the
-  // wizard follows the set-up the server has now, saying why (A2).
+  // wizard follows the set-up the server has now, saying why (A2). A second
+  // call while one is in flight does nothing: two presses that land before
+  // React re-renders would post twice, and busy alone can't stop that, nor
+  // does the dialog's button read it (C14).
   const closeSetup = async () => {
-    setBusy(true);
-    setErr("");
+    if (closeInFlight.current) return;
+    closeInFlight.current = true;
     try {
-      await api.closeTakeover(status?.id ?? 0);
-    } catch (ex) {
-      if (ex instanceof ApiError && ex.status === 409 && ex.code === "job-changed") {
-        setClosing(false);
-        await followCurrentSetUp(errMsg(ex));
-        setBusy(false);
-        return;
+      setBusy(true);
+      setErr("");
+      try {
+        await api.closeTakeover(status?.id ?? 0);
+      } catch (ex) {
+        if (ex instanceof ApiError && ex.status === 409 && ex.code === "job-changed") {
+          setClosing(false);
+          await followCurrentSetUp(errMsg(ex));
+          setBusy(false);
+          return;
+        }
+        if (!(ex instanceof ApiError && ex.status === 404)) {
+          setErr(errMsg(ex), technicalDetail(ex));
+          setBusy(false);
+          setClosing(false);
+          return;
+        }
       }
-      if (!(ex instanceof ApiError && ex.status === 404)) {
-        setErr(errMsg(ex), technicalDetail(ex));
-        setBusy(false);
-        setClosing(false);
-        return;
-      }
+      setBusy(false);
+      setClosing(false);
+      resetToSignIn();
+    } finally {
+      closeInFlight.current = false;
     }
-    setBusy(false);
-    setClosing(false);
-    resetToSignIn();
   };
 
   // stopSetup is P12's door out. Before the reset nothing on the router has
