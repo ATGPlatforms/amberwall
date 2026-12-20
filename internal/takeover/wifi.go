@@ -66,10 +66,10 @@ func withWifiWarning(warnings []string, host HostSide) []string {
 // MikroTik spec D2) — and re-reads the side against the stored internet path
 // and gateway with them. The same list gives each port's link again (Links),
 // so what the review says about the cable follows a cable moved since the
-// preflight. A read that fails, either one, is logged and returns the error,
-// keeping what the preflight read, Port, side and links included: Review
-// carries on with the old facts, as a preflight whose read fails carries on,
-// and Confirm stops before the reset (C7).
+// preflight. A read that fails — the interface list, the addresses, the ARP
+// table, the bridge host table or the Wi-Fi clients — is logged and returns
+// the error, keeping the facts it had, Port, side and links included: Review
+// carries on with the old facts, and Confirm stops before the reset (C7).
 func rereadHost(ctx context.Context, s *routeros.SSH, job *store.TakeoverJob) error {
 	pf, ok := preflightOf(job)
 	if !ok {

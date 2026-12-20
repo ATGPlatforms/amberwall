@@ -1088,10 +1088,10 @@ func TestAConfirmThatCannotReachTheRouterChangesNothing(t *testing.T) {
 }
 
 // TestAConfirmWhoseSecondLookFailsChangesNothing is C7: Confirm's second
-// look at the router is its interface list, its addresses and its ARP table,
-// and a read that fails stops it before the reset. Nothing reaches the
-// router and the job stays reviewed, so pressing Set up my router again
-// works once the router answers.
+// look at the router is its interface list, its addresses, its ARP table and
+// its bridge host table, and a read that fails stops it before the reset: the
+// reset never goes out and the job stays reviewed, so pressing Set up my
+// router again works once the router answers.
 func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -1101,6 +1101,7 @@ func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
 		{"the interface read fails", func(cmd string) bool { return cmd == interfacePrintCmd }},
 		{"the address read fails", func(cmd string) bool { return cmd == addressCommand }},
 		{"the neighbour read fails", func(cmd string) bool { return strings.HasPrefix(cmd, arpCommand) }},
+		{"the bridge port read fails", func(cmd string) bool { return strings.HasPrefix(cmd, bridgeHostCommand) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)

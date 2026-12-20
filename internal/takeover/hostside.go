@@ -3,7 +3,6 @@ package takeover
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/netip"
 	"slices"
 
@@ -90,7 +89,13 @@ const (
 //
 // An error leaves the side unknown, and the caller logs it and carries on: a
 // read that fails, an address that does not parse, or a router that lists no
-// addresses at all.
+// addresses at all. A failed bridge host table read is carried on past with
+// the fields it would have without a port — the side unknown on the
+// internet-on-a-bridge path, no port on the computer's-port path, and the
+// Wi-Fi read still made — and returned with that HostSide and the first such
+// error. Start logs it and carries on with those facts, unchanged from what a
+// port it could not read has always left; Review's second look logs it and
+// keeps the facts it had; Confirm logs it and stops before the reset (C7).
 func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet []string, gateway string, f *routeros.Facts) (HostSide, error) {
 	addr, err := netip.ParseAddr(hostIP)
 	if err != nil {
@@ -133,6 +138,7 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 	if rows := routeros.ParseTerse(out); len(rows) > 0 {
 		h.MAC = rows[0]["mac-address"]
 	}
+	var portErr error
 	// The internet on a bridge (spec D2 ⚑): the address holding the
 	// computer is on a bridge in the path, and the side comes from the
 	// computer's bridge port — the internet port is wan, another is lan,
@@ -144,7 +150,11 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 	if h.Side == sideWAN && h.Interface != "" {
 		if kind, _ := interfaceKind(f, h.Interface); kind == "bridge" && onPath[h.Interface] {
 			h.Side = ""
-			if port, ok := bridgePortOf(ctx, s, h.MAC); ok {
+			port, ok, err := bridgePortOf(ctx, s, h.MAC)
+			if err != nil && portErr == nil {
+				portErr = err
+			}
+			if ok {
 				switch {
 				case isInternetPort(f, port, internet):
 					h.Side = sideWAN
@@ -158,20 +168,26 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 	// The computer's own port (spec D2 ⚑): for a LAN-side computer with a
 	// MAC address, the port it is plugged into, from its address row's
 	// interface or the bridge host table. A computer on the router's Wi-Fi,
-	// or a read that fails, has none.
+	// or a read that fails, has none: a failed bridge host table read leaves
+	// the port unset, is returned with the side and the error, and the Wi-Fi
+	// read below is still made.
 	if h.Port == "" && h.Side == sideLAN && h.MAC != "" && h.Interface != "" {
 		kind, port := interfaceKind(f, h.Interface)
 		switch kind {
 		case "ether":
 			h.Port = port
 		case "bridge":
-			if p, ok := bridgePortOf(ctx, s, h.MAC); ok {
+			p, ok, err := bridgePortOf(ctx, s, h.MAC)
+			if err != nil && portErr == nil {
+				portErr = err
+			}
+			if ok {
 				h.Port = etherDefault(f, p)
 			}
 		}
 	}
 	if h.Side != sideLAN || h.MAC == "" {
-		return h, nil
+		return h, portErr
 	}
 	out, err = probeRead(ctx, s, wifiClientCommand+routeros.Quote(h.MAC))
 	if err != nil {
@@ -180,7 +196,7 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 	if rows := routeros.ParseTerse(out); len(rows) > 0 {
 		h.OnWifi, h.SSID = true, rows[0]["ssid"]
 	}
-	return h, nil
+	return h, portErr
 }
 
 // upstreamOf is the upstream network: of the rows whose address parses as a
@@ -209,19 +225,20 @@ func upstreamOf(rows []map[string]string, onPath map[string]bool, gateway string
 
 // bridgePortOf is the port a MAC address sits on, from the bridge host
 // table. An interface in the path that is not a bridge never reaches here.
-func bridgePortOf(ctx context.Context, s *routeros.SSH, mac string) (string, bool) {
+// The bool says the table named a port; a failed read returns its error with
+// no port, for the caller to carry on past and return.
+func bridgePortOf(ctx context.Context, s *routeros.SSH, mac string) (string, bool, error) {
 	if mac == "" {
-		return "", false
+		return "", false, nil
 	}
 	out, err := probeRead(ctx, s, bridgeHostCommand+routeros.Quote(mac))
 	if err != nil {
-		slog.Warn("could not tell which port the computer is on", "err", err)
-		return "", false
+		return "", false, err
 	}
 	if rows := routeros.ParseTerse(out); len(rows) > 0 {
-		return rows[0]["on-interface"], true
+		return rows[0]["on-interface"], true, nil
 	}
-	return "", false
+	return "", false, nil
 }
 
 // etherDefault is the default name of the ether interface that name carries
