@@ -22,10 +22,10 @@ import (
 // profile is missing. It also returns nil when every printed value equals its
 // profile's.
 //
-// Live.Hash includes what this returns for each radio, so a channel set by
-// hand on a radio between a review and its apply makes the apply refuse as out
-// of date (the review of #17, C3). An inline value that appears after the
-// apply's own read is the next drift check's.
+// Live.Hash includes what this returns for each physical radio, whatever its
+// key, so a channel set by hand on a radio between a review and its apply
+// makes the apply refuse as out of date (the review of #17, C3). An inline
+// value that appears after the apply's own read is the next drift check's.
 func inlineChannel(live Live, row Row) map[string]string {
 	if row.Profiles["channel"] != "" {
 		return nil
@@ -55,6 +55,16 @@ func inlineChannel(live Live, row Row) map[string]string {
 // isRadioRow reports whether ref names a managed physical radio in menu m.
 func isRadioRow(m render.Menu, ref Ref) bool {
 	return m.Script == "/interface/wifi" && strings.HasPrefix(awKey(ref), "wifi:radio:")
+}
+
+// isPhysicalRadio reports whether r is a physical radio in menu m: a
+// /interface/wifi row with no master-interface. Live.Hash cannot go by the
+// live row's key: the differ goes by the desired row's key and matches a live
+// row by its name too, so a radio still keyed wifi:if: from before M5b, or
+// not tagged yet, is still compared and its own channel still cleared (the
+// review of #17, C3).
+func isPhysicalRadio(m render.Menu, r Row) bool {
+	return m.Script == "/interface/wifi" && r.Props["master-interface"] == ""
 }
 
 func wifiRowNamed(live Live, menu, name string) (Row, bool) {

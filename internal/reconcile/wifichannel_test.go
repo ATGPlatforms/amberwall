@@ -375,6 +375,43 @@ func TestLiveHashSeesARadiosOwnChannel(t *testing.T) {
 			t.Errorf("a guest interface's own width moved the hash: %s, want %s", got, plain)
 		}
 	})
+	// hashRekeyed hashes the 5 GHz radio re-keyed by rekey, with inherited as
+	// the channel values it prints: the same re-keyed live without the width
+	// is the comparison, because re-keying alone moves the hash.
+	hashRekeyed := func(rekey func(*Row), inherited map[string]string) string {
+		live := liveOf(t, prev)
+		st := mustMenu(t, &live, "/interface/wifi")
+		i := indexOfRow(st.Rows, Ref{Kind: RefAW, Value: "wifi:radio:5g"})
+		if i < 0 {
+			t.Fatal("the 5 GHz radio row is missing")
+		}
+		rekey(&st.Rows[i])
+		st.Rows[i].Inherited = inherited
+		setLiveMenu(&live, st)
+		return live.Hash()
+	}
+	width := map[string]string{
+		"channel.band":      bench5GHzBand,
+		"channel.frequency": bench5GHzFrequency,
+		"channel.width":     "20mhz",
+	}
+	t.Run("a radio keyed before M5b", func(t *testing.T) {
+		rekey := func(r *Row) { r.Ref = Ref{Kind: RefAW, Value: "wifi:if:home:5g"} }
+		if hashRekeyed(rekey, width) == hashRekeyed(rekey, nil) {
+			t.Error("a width of its own on a radio keyed before M5b did not move the hash")
+		}
+	})
+	t.Run("a radio not tagged yet", func(t *testing.T) {
+		rekey := func(r *Row) {
+			if r.Props["name"] == "" {
+				t.Fatal("the 5 GHz radio has no name")
+			}
+			r.Ref = Ref{Kind: RefName, Value: r.Props["name"]}
+		}
+		if hashRekeyed(rekey, width) == hashRekeyed(rekey, nil) {
+			t.Error("a width of its own on a radio not tagged yet did not move the hash")
+		}
+	})
 	t.Run("two values of its own, hashed again and again", func(t *testing.T) {
 		live := liveOf(t, prev)
 		withInherited(t, &live, "wifi:radio:5g", map[string]string{

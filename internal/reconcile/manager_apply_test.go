@@ -408,6 +408,69 @@ func TestApplyRefusesAPreviewWhenARadioGetsItsOwnChannel(t *testing.T) {
 	}
 }
 
+// TestApplyRefusesAPreviewWhenAnUntaggedOrOldKeyedRadioGetsItsOwnChannel: a
+// physical radio still keyed wifi:if: from before M5b, or not tagged yet and
+// read by its name, is compared by the differ like any other. A width set on
+// it by hand while the review is open must refuse the apply as out of date
+// too, as for the tagged radio above (the review of #17, C3).
+func TestApplyRefusesAPreviewWhenAnUntaggedOrOldKeyedRadioGetsItsOwnChannel(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name    string
+		comment string
+	}{
+		{"a radio keyed before M5b", "aw:wifi:if:home:5g"},
+		{"a radio not tagged yet", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, f := managedManager(t)
+			rekeyed := false
+			for _, row := range f.Tables["interface/wifi"] {
+				if row["comment"] == "aw:wifi:radio:5g" {
+					if tc.comment == "" {
+						delete(row, "comment")
+					} else {
+						row["comment"] = tc.comment
+					}
+					rekeyed = true
+					break
+				}
+			}
+			if !rekeyed {
+				t.Fatal("/interface/wifi row aw:wifi:radio:5g is missing from the fake")
+			}
+			p, err := m.Preview(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, row := range f.Tables["interface/wifi"] {
+				if row["name"] == "wifi1" {
+					row["channel.width"] = "20mhz"
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatal("/interface/wifi row wifi1 is missing from the fake")
+			}
+			calls := len(f.Calls)
+			err = m.StartApply(ctx, "ajay", p.LiveHash, false)
+			if !errors.Is(err, ErrStaleHash) {
+				t.Fatalf("stale apply = %v, want ErrStaleHash", err)
+			}
+			for _, c := range f.Calls[calls:] {
+				if !strings.HasPrefix(c, "print ") {
+					t.Errorf("call %q after the review, want only prints: a refused apply must write nothing", c)
+				}
+			}
+			if m.ApplyState().Running {
+				t.Error("a refused apply must not leave the lock held")
+			}
+		})
+	}
+}
+
 // TestAReviewOfCleanRadiosIsNotOutOfDate: a radio with no settings of its own
 // prints its profile's values. Those are not drift, so a review taken then
 // still applies (the review of #17, C3).

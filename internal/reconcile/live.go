@@ -575,7 +575,7 @@ func (l Live) Hash() string {
 				fmt.Fprintf(h, "  %d ", i)
 			}
 			fmt.Fprintf(h, "  %s %s\n", r.Ref, rowDigest(st.Menu, r.Props))
-			if isRadioRow(st.Menu, r.Ref) {
+			if isPhysicalRadio(st.Menu, r) {
 				inline := inlineChannel(l, r)
 				if len(inline) > 0 {
 					keys := make([]string, 0, len(inline))
