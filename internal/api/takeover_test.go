@@ -536,6 +536,7 @@ func TestTheTakeoverRoutesPassTheSetUpOnScreen(t *testing.T) {
 		t.Errorf("close got job id %d, want 7", tk.jobID)
 	}
 
+	tk.jobID = -1
 	resp, out = doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"jobId":7,"action":"retry"}`)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("recover = %d %v, want 200", resp.StatusCode, out)
