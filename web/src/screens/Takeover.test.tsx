@@ -2175,6 +2175,104 @@ test("a page out of date that cannot read the set-up now still lets go of the ol
   expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/recover"]);
 });
 
+// The old set-up a recovery leaves behind: its settings step seeds the
+// working copy, its review passes, and the phrase and tick are given for it.
+const oldConfig = {
+  id: 7, active: true, state: "configured", step: "preflight", facts: wifiFacts, intent: intentYaml,
+  messages: [], needsPassword: false,
+};
+const newerIntent = intentYaml.replace("amber-cedar-harbour-maple-42", "birch-lantern-quartz-otter-88");
+const newerConfig = {
+  id: 8, active: true, state: "configured", step: "preflight", facts: wifiFacts, intent: newerIntent,
+  messages: [], needsPassword: false,
+};
+const oldReviewed = {
+  id: 7, active: true, state: "reviewed", step: "render", facts: wifiFacts, intent: maskedYaml,
+  messages: [], needsPassword: false,
+};
+const newerReviewed = {
+  id: 8, active: true, state: "reviewed", step: "render", facts: wifiFacts, intent: newerIntent,
+  messages: [], needsPassword: false,
+};
+const oldFailed = { ...failedUnreachable, facts: wifiFacts };
+const foundNew = {
+  id: 9, active: true, state: "preflight", step: "preflight", facts: wifiFacts, intent: newerIntent,
+  messages: [], needsPassword: false,
+};
+const reviewAnswer = { dryRun: "", script: "", routerBackup: "aw-before-20260904-101500", phrase: "take over" };
+const recoverNoSetUp = "There is no set-up to check now.";
+
+// mockOldSetUpThen stubs the server for set-up 7's settings, review and
+// failure, then for a recover answered 404 whose re-read returns next.
+function mockOldSetUpThen(next: unknown) {
+  let now: unknown = oldConfig;
+  let onNext = false;
+  mockTakeover(oldConfig, {
+    onPost: (u) => {
+      if (u.endsWith("/takeover/intent")) return now;
+      if (u.endsWith("/takeover/review")) {
+        now = onNext ? newerReviewed : oldReviewed;
+        return reviewAnswer;
+      }
+      if (u.endsWith("/takeover/confirm")) {
+        now = oldFailed;
+        return { started: true };
+      }
+      if (u.endsWith("/takeover/recover")) {
+        onNext = true;
+        now = next;
+        return new Response(JSON.stringify({ error: recoverNoSetUp }), { status: 404 });
+      }
+      if (u.endsWith("/takeover") && onNext) {
+        now = foundNew;
+        return foundNew;
+      }
+      return {};
+    },
+    onGet: (u) => (u.endsWith("/takeover") ? now : undefined),
+  });
+}
+
+// failOldSetUp runs set-up 7 from its settings step through a passed review
+// and a failed confirm, leaving the tab on its failure card.
+async function failOldSetUp() {
+  show();
+  expect(await screen.findByRole("heading", { name: "Your network" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("Wi-Fi password")).toHaveValue("amber-cedar-harbour-maple-42"));
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("checkbox", { name: wifiTick }));
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+}
+
+test("a recovery that finds a newer set-up lets go of the old settings, phrase and tick", async () => {
+  mockOldSetUpThen(newerConfig);
+  await failOldSetUp();
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  expect(await screen.findByRole("heading", { name: "Your network" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("Wi-Fi password")).toHaveValue("birch-lantern-quartz-otter-88"));
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  expect(within(card).getByLabelText('Type "take over" to confirm')).toHaveValue("");
+  expect(within(card).getByRole("checkbox", { name: wifiTick })).not.toBeChecked();
+  expect(within(card).getByRole("button", { name: "Set up my router" })).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a recovery that finds no set-up lets go of the old one and opens the next at its found step", async () => {
+  mockOldSetUpThen(noJob);
+  await failOldSetUp();
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  expect(await screen.findByRole("heading", { name: "Set up a router from scratch" })).toBeInTheDocument();
+  const said = await screen.findByRole("alert");
+  expect(said).toHaveTextContent(recoverNoSetUp);
+  await userEvent.type(screen.getByLabelText("Router admin password"), "router-admin-password");
+  await userEvent.click(screen.getByRole("button", { name: "Look at my router" }));
+  expect(await screen.findByRole("heading", { name: "What we found" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Your network" })).not.toBeInTheDocument();
+});
+
 test("Keep it open sends nothing", async () => {
   mockTakeover(failedUnreachable);
   show();

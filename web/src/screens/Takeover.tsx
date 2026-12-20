@@ -1295,15 +1295,29 @@ export function Takeover() {
   // afterwards, and the password field appears because that fresh status
   // itself says needsPassword, not because of anything this function
   // inspects about the attempt's own outcome.
+  //
+  // The re-read can find another set-up, or none: the POST may be refused
+  // because the one on screen was closed or replaced in another window. Then
+  // this tab lets go of what it held for the old one — settings, review,
+  // phrase and tick — and says the POST's error again after that reset
+  // cleared it; the phrase and tick were consent to the set-up they were
+  // typed for (the review of #17, A2, C13). Nothing new was attempted, so
+  // the outcome slot is not re-keyed.
   const recover = async (action: "restore" | "retry" | "check" | "finish") => {
     setBusy(true);
     setErr("");
     let jobChanged: ApiError | null = null;
+    let postErr = "";
+    let postDetail = "";
     try {
       await api.recoverTakeover(status?.id ?? 0, action, pw || undefined);
     } catch (ex) {
       if (ex instanceof ApiError && ex.status === 409 && ex.code === "job-changed") jobChanged = ex;
-      else setErr(errMsg(ex), technicalDetail(ex));
+      else {
+        postErr = errMsg(ex);
+        postDetail = technicalDetail(ex);
+        setErr(postErr, postDetail);
+      }
     } finally {
       // Never retain the admin password client-side after an attempt,
       // success or failure — the same rule Connect.tsx applies to its own
@@ -1320,6 +1334,12 @@ export function Takeover() {
     }
     try {
       const fresh = await api.takeover();
+      if ((fresh.id ?? 0) !== (status?.id ?? 0)) {
+        resetToSignIn();
+        if (postErr) setErr(postErr, postDetail);
+        setStatus(fresh);
+        return;
+      }
       setStatus(fresh);
       // A retry, a restore or a finish is a new attempt: re-key the outcome
       // slot so a second failure with the SAME classification is a new event
