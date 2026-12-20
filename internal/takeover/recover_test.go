@@ -1855,6 +1855,96 @@ func TestARecoveryDoesNotReopenAClosedSetUp(t *testing.T) {
 	})
 }
 
+// TestARecoveryStopsOnceANewerSetUpHasStarted is the review of #17, A2: each
+// locked re-read refuses a row that is no longer the latest, not only one that
+// was closed. A new set-up can start between Recover's unlocked read and the
+// action's second read — a tab still showing the sign-in form starting one
+// while another tab's recovery is past its own check — and acting on the old
+// row would write its state, or the sign-in its retry arms, over the new one.
+func TestARecoveryStopsOnceANewerSetUpHasStarted(t *testing.T) {
+	ctx := context.Background()
+	startNewer := func(t *testing.T, st *store.Store) store.TakeoverJob {
+		t.Helper()
+		newer, err := st.Takeover.Put(ctx, store.TakeoverJob{
+			State: string(StatePreflight), Step: string(StepPreflight),
+			StartedAt: time.Now().Add(time.Second), UpdatedAt: time.Now(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return newer
+	}
+	refused := func(t *testing.T, j *Job, st *store.Store, stale, newer store.TakeoverJob, err error) {
+		t.Helper()
+		if !errors.Is(err, ErrJobChanged) {
+			t.Fatalf("recovery = %v, want ErrJobChanged: a newer set-up has started", err)
+		}
+		got, ok, err := st.Takeover.Get(ctx, stale.ID)
+		if err != nil || !ok {
+			t.Fatalf("reading the stale row back: %v %v", ok, err)
+		}
+		if got.State != stale.State || got.Classification != stale.Classification || got.Closed {
+			t.Errorf("after a refused recovery = state %q, classification %q, closed %v; want %q, %q, false",
+				got.State, got.Classification, got.Closed, stale.State, stale.Classification)
+		}
+		kept, ok, err := st.Takeover.Get(ctx, newer.ID)
+		if err != nil || !ok {
+			t.Fatalf("reading the newer row back: %v %v", ok, err)
+		}
+		if kept.State != newer.State {
+			t.Errorf("the newer set-up's state = %q, want %q", kept.State, newer.State)
+		}
+		latest, ok, err := j.latest(ctx)
+		if err != nil || !ok || latest.ID != newer.ID {
+			t.Errorf("latest = id %d (ok %v, err %v), want the newer set-up %d", latest.ID, ok, err, newer.ID)
+		}
+	}
+	t.Run("retry", func(t *testing.T) {
+		j, _, _ := failedTakeover(t)
+		stale := lastJob(t, j)
+		newer := startNewer(t, j.cfg.Store)
+		j.mu.Lock()
+		j.admin = routeros.SSHConfig{Host: "192.0.2.10:22", User: "admin", Password: "newer"}
+		j.mu.Unlock()
+		_, err := j.retry(ctx, "ajay", stale)
+		refused(t, j, j.cfg.Store, stale, newer, err)
+		cfg, ok := j.signIn()
+		if !ok || cfg.Host != "192.0.2.10:22" || cfg.User != "admin" ||
+			cfg.Password != "newer" || len(cfg.PrivateKey) != 0 {
+			t.Errorf("sign-in after a refused retry = %+v (held %v); want the newer set-up's sign-in", cfg, ok)
+		}
+	})
+	t.Run("restore", func(t *testing.T) {
+		j, srv, _ := failedTakeover(t)
+		stale := lastJob(t, j)
+		newer := startNewer(t, j.cfg.Store)
+		j.rearm(&stale, "pw") // the password Recover would have armed for it
+		_, err := j.restore(ctx, "ajay", stale)
+		refused(t, j, j.cfg.Store, stale, newer, err)
+		if ranOnPrefix(srv, "/system/backup load") {
+			t.Error("a refused restore must not have touched the router")
+		}
+	})
+	t.Run("check", func(t *testing.T) {
+		j, _, _ := failedTakeover(t)
+		stale := lastJob(t, j)
+		newer := startNewer(t, j.cfg.Store)
+		_, err := j.recheck(ctx, stale)
+		refused(t, j, j.cfg.Store, stale, newer, err)
+	})
+	t.Run("finish", func(t *testing.T) {
+		st := storeWithUncheckedJob(t)
+		j := jobOver(t, st)
+		stale := jobIn(t, st)
+		newer := startNewer(t, st)
+		_, err := j.finishSetup(ctx, "ajay", stale)
+		refused(t, j, st, stale, newer, err)
+		if j.cfg.Manager.ApplyState().Running {
+			t.Error("a refused Finish setting up must not hold the apply lock")
+		}
+	})
+}
+
 func TestAConfirmedRestoreTakesTheSetUpScriptWithIt(t *testing.T) {
 	// The script holds the generated admin password, the service user's
 	// password, every Wi-Fi passphrase and the WireGuard private key in clear

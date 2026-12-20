@@ -195,6 +195,22 @@ func (j *Job) restore(ctx context.Context, user string, job store.TakeoverJob) (
 	return j.statusOf(job), nil
 }
 
+// refuseNewerSetUp refuses a recovery when j.latest names a set-up other than
+// the one this recovery was asked for: a new set-up has started since the page
+// was drawn, perhaps in another window, and writing the old row back — or
+// arming its retry — would overwrite the new one's (the review of #17, A2). An
+// error from the read is returned as it is.
+func (j *Job) refuseNewerSetUp(ctx context.Context, job store.TakeoverJob) error {
+	latest, ok, err := j.latest(ctx)
+	if err != nil {
+		return err
+	}
+	if ok && latest.ID != job.ID {
+		return ErrJobChanged
+	}
+	return nil
+}
+
 // loadBackup claims the job and makes the one router write a restore makes. It
 // is the only part of a restore that holds opMu.
 //
@@ -223,9 +239,16 @@ func (j *Job) loadBackup(ctx context.Context, user string, job *store.TakeoverJo
 	// unlocked read and this one. The row it named is still there, now closed;
 	// writing it back open would reopen a set-up the household was told is
 	// closed, so the second read refuses it as out of date rather than absent
-	// (the review of #17, C8).
+	// (the review of #17, C8). A new set-up can start in that window, perhaps
+	// in another browser window, and then the row is no longer the latest: a
+	// new set-up has started since the page was drawn, and acting on the old
+	// row would write its state or sign-in over the new one's, so the second
+	// read refuses it as out of date too (the review of #17, A2).
 	if current.Closed {
 		return false, ErrJobChanged
+	}
+	if err := j.refuseNewerSetUp(ctx, current); err != nil {
+		return false, err
 	}
 	// The same question Recover asked of the row it read, asked again of the
 	// row as it is now — not merely "is something else running", the way this
@@ -560,9 +583,13 @@ func (j *Job) claimForRetry(ctx context.Context, user string, job *store.Takeove
 	if !ok {
 		return ErrNoJob
 	}
-	// A row closed since Recover read it: see loadBackup (C8).
+	// A row closed, or a newer set-up started, since Recover read it: see
+	// loadBackup (C8, A2).
 	if current.Closed {
 		return ErrJobChanged
+	}
+	if err := j.refuseNewerSetUp(ctx, current); err != nil {
+		return err
 	}
 	if !recoverableFor(current, "retry") {
 		return ErrWrongState
@@ -768,9 +795,13 @@ func (j *Job) recheck(ctx context.Context, job store.TakeoverJob) (Status, error
 	if !ok {
 		return Status{}, ErrNoJob
 	}
-	// A row closed since Recover read it: see loadBackup (C8).
+	// A row closed, or a newer set-up started, since Recover read it: see
+	// loadBackup (C8, A2).
 	if current.Closed {
 		return Status{}, ErrJobChanged
+	}
+	if err := j.refuseNewerSetUp(ctx, current); err != nil {
+		return Status{}, err
 	}
 	if !recoverableFor(current, "check") {
 		return Status{}, ErrWrongState
@@ -820,9 +851,13 @@ func (j *Job) finishSetup(ctx context.Context, user string, job store.TakeoverJo
 	if !ok {
 		return Status{}, ErrNoJob
 	}
-	// A row closed since Recover read it: see loadBackup (C8).
+	// A row closed, or a newer set-up started, since Recover read it: see
+	// loadBackup (C8, A2).
 	if current.Closed {
 		return Status{}, ErrJobChanged
+	}
+	if err := j.refuseNewerSetUp(ctx, current); err != nil {
+		return Status{}, err
 	}
 	if !recoverableFor(current, "finish") {
 		return Status{}, ErrWrongState
