@@ -174,7 +174,7 @@ func TestTakeoverRecoverNotAnsweringYetIs409(t *testing.T) {
 	tk := &fakeTakeover{recoverErr: takeover.ErrNotAnsweringYet}
 	ts, c, _ := testServerWithTakeover(t, tk)
 	setupAndLogin(t, c, ts.URL)
-	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"action":"retry"}`)
+	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"jobId":1,"action":"retry"}`)
 	const sentence = "The router isn't answering yet, so Amberwall can't tell which sign-in it takes. Give it another minute, then press Check again."
 	if resp.StatusCode != http.StatusConflict || len(out) != 2 || out["error"] != sentence || out["code"] != "router-not-answering" {
 		t.Errorf("recover = %d %v, want 409 {error: %q, code: router-not-answering}", resp.StatusCode, out, sentence)
@@ -384,13 +384,13 @@ func TestEveryTakeoverRouteWordsAFailureForItsOp(t *testing.T) {
 		{"POST", "/api/v1/takeover", `{"host":"192.168.88.1","user":"admin","password":"pw"}`, opTakeoverStart, wantRouterFailed},
 		{"GET", "/api/v1/takeover", "", opTakeoverOther, wantRouterFailed},
 		{"DELETE", "/api/v1/takeover", "", opTakeoverOther, wantRouterFailed},
-		{"POST", "/api/v1/takeover/close", "", opTakeoverOther, wantRouterFailed},
+		{"POST", "/api/v1/takeover/close", `{"jobId":1}`, opTakeoverOther, wantRouterFailed},
 		{"PUT", "/api/v1/takeover/intent", `{"intent":"schemaVersion: 2\n"}`, opTakeoverOther, wantRouterFailed},
 		{"POST", "/api/v1/takeover/restore-saved", "", opTakeoverOther, wantRouterFailed},
 		{"POST", "/api/v1/takeover/review", "", opTakeoverReview, wantReviewFailed},
 		{"POST", "/api/v1/takeover/review", `{"again":true}`, opTakeoverReviewAgain, wantReviewFailed},
 		{"POST", "/api/v1/takeover/confirm", `{"phrase":"take over"}`, opTakeoverOther, wantRouterFailed},
-		{"POST", "/api/v1/takeover/recover", `{"action":"retry"}`, opTakeoverOther, wantRouterFailed},
+		{"POST", "/api/v1/takeover/recover", `{"jobId":1,"action":"retry"}`, opTakeoverOther, wantRouterFailed},
 		{"GET", "/api/v1/takeover/snapshot/export", "", opTakeoverOther, wantRouterFailed},
 	}
 	for i, rt := range routes {
@@ -419,7 +419,7 @@ func TestTakeoverDuringAListSyncIs409AndSaysHowLongToWait(t *testing.T) {
 	want := map[string]any{"error": "Amberwall is updating the router's lists, try again in a minute"}
 	for _, rt := range []struct{ path, body string }{
 		{"/api/v1/takeover/confirm", `{"phrase":"take over"}`},
-		{"/api/v1/takeover/recover", `{"action":"restore"}`},
+		{"/api/v1/takeover/recover", `{"jobId":1,"action":"restore"}`},
 	} {
 		resp, out := doJSON(t, c, "POST", ts.URL+rt.path, rt.body)
 		if resp.StatusCode != http.StatusConflict || !maps.Equal(out, want) {
@@ -478,7 +478,7 @@ func TestCloseTakeoverIs204AndAudited(t *testing.T) {
 	tk := &fakeTakeover{}
 	ts, c, st := testServerWithTakeover(t, tk)
 	setupAndLogin(t, c, ts.URL)
-	resp, _ := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", "")
+	resp, _ := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", `{"jobId":1}`)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("close = %d, want 204", resp.StatusCode)
 	}
@@ -498,12 +498,12 @@ func TestCloseTakeoverRefusedIsNotAudited(t *testing.T) {
 	tk := &fakeTakeover{closeErr: takeover.ErrWrongState}
 	ts, c, st := testServerWithTakeover(t, tk)
 	setupAndLogin(t, c, ts.URL)
-	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", "")
+	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", `{"jobId":1}`)
 	if resp.StatusCode != http.StatusConflict || out["error"] != "that step cannot run yet" {
 		t.Fatalf("close in the wrong state = %d %v, want 409 that step cannot run yet", resp.StatusCode, out)
 	}
 	tk.closeErr = takeover.ErrNoJob
-	resp, out = doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", "")
+	resp, out = doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", `{"jobId":1}`)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("close with no set-up = %d %v, want 404", resp.StatusCode, out)
 	}
@@ -514,6 +514,94 @@ func TestCloseTakeoverRefusedIsNotAudited(t *testing.T) {
 	for _, r := range rows {
 		if r.Action == "takeover.close" {
 			t.Errorf("a refused close was audited as %q", r.Action)
+		}
+	}
+}
+
+// TestTheTakeoverRoutesPassTheSetUpOnScreen is the review of #17, A2 and A3:
+// Close and Recover carry the id of the set-up the page shows in their body,
+// and the snapshot download in ?job=. A missing id is 0, which names no
+// set-up, and a snapshot ?job= that is not a whole number above 0 answers 404
+// before the job is consulted.
+func TestTheTakeoverRoutesPassTheSetUpOnScreen(t *testing.T) {
+	tk := &fakeTakeover{exportText: "/system identity"}
+	ts, c, _ := testServerWithTakeover(t, tk)
+	setupAndLogin(t, c, ts.URL)
+
+	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/close", `{"jobId":7}`)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("close = %d %v, want 204", resp.StatusCode, out)
+	}
+	if tk.jobID != 7 {
+		t.Errorf("close got job id %d, want 7", tk.jobID)
+	}
+
+	tk.jobID = -1
+	resp, out = doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"jobId":7,"action":"retry"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("recover = %d %v, want 200", resp.StatusCode, out)
+	}
+	if tk.jobID != 7 || tk.action != "retry" {
+		t.Errorf("recover got job id %d and action %q, want 7 and retry", tk.jobID, tk.action)
+	}
+
+	tk.jobID = -1
+	resp, _ = doJSON(t, c, "GET", ts.URL+"/api/v1/takeover/snapshot/export?reveal=1&job=7", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("snapshot with job=7 = %d, want 200", resp.StatusCode)
+	}
+	if tk.jobID != 7 {
+		t.Errorf("snapshot with job=7 got job id %d, want 7", tk.jobID)
+	}
+
+	tk.jobID = -1
+	resp, _ = doJSON(t, c, "GET", ts.URL+"/api/v1/takeover/snapshot/export?reveal=1", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("snapshot without job = %d, want 200", resp.StatusCode)
+	}
+	if tk.jobID != 0 {
+		t.Errorf("snapshot without job got job id %d, want 0", tk.jobID)
+	}
+
+	for _, job := range []string{"0", "-1", "abc"} {
+		tk.which = ""
+		resp, out := doJSON(t, c, "GET", ts.URL+"/api/v1/takeover/snapshot/export?reveal=1&job="+job, "")
+		if resp.StatusCode != http.StatusNotFound || out["error"] != "there is no such copy" {
+			t.Errorf("snapshot with job=%s = %d %v, want 404 there is no such copy", job, resp.StatusCode, out)
+		}
+		if tk.which != "" {
+			t.Errorf("snapshot with job=%s called Snapshot with which=%q, want it not called", job, tk.which)
+		}
+	}
+}
+
+// TestAPageOutOfDateIsToldSo is the review of #17, A2 and A3: Close, Recover
+// and the snapshot download answer 409 with the job-changed code and one
+// sentence for the household when the request named a set-up other than the
+// current one, and write no audit row.
+func TestAPageOutOfDateIsToldSo(t *testing.T) {
+	const sentence = "Nothing was done, because this page was out of date: its set-up has been closed, or a new one has started, perhaps in another window."
+	tk := &fakeTakeover{closeErr: takeover.ErrJobChanged, recoverErr: takeover.ErrJobChanged,
+		snapshotErr: takeover.ErrJobChanged}
+	ts, c, st := testServerWithTakeover(t, tk)
+	setupAndLogin(t, c, ts.URL)
+	for _, rt := range []struct{ method, path, body string }{
+		{"POST", "/api/v1/takeover/close", `{"jobId":7}`},
+		{"POST", "/api/v1/takeover/recover", `{"jobId":7,"action":"retry"}`},
+		{"GET", "/api/v1/takeover/snapshot/export?reveal=1&job=7", ""},
+	} {
+		resp, out := doJSON(t, c, rt.method, ts.URL+rt.path, rt.body)
+		if resp.StatusCode != http.StatusConflict || len(out) != 2 || out["error"] != sentence || out["code"] != "job-changed" {
+			t.Errorf("%s %s = %d %v, want 409 {error: %q, code: job-changed}", rt.method, rt.path, resp.StatusCode, out, sentence)
+		}
+	}
+	rows, err := st.Audit.List(context.Background(), 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Action == "takeover.close" || r.Action == "takeover.recover" || r.Action == "takeover.snapshot.reveal" {
+			t.Errorf("a refused request was audited as %q", r.Action)
 		}
 	}
 }
@@ -589,6 +677,8 @@ type fakeTakeover struct {
 	action   string
 	password string
 	which    string
+	// jobID is the set-up id the last Close, Recover or Snapshot was given.
+	jobID int64
 	// restoredBy is the user RestoreSaved was called for.
 	restoredBy string
 	// acceptedBy is the user AcceptUntested was called for.
@@ -632,17 +722,20 @@ func (f *fakeTakeover) Confirm(_ context.Context, _, phrase, password string, wi
 	return f.confirmErr
 }
 
-func (f *fakeTakeover) Recover(_ context.Context, _, action, password string) (takeover.Status, error) {
-	f.action, f.password = action, password
+func (f *fakeTakeover) Recover(_ context.Context, _ string, jobID int64, action, password string) (takeover.Status, error) {
+	f.jobID, f.action, f.password = jobID, action, password
 	return f.status, f.recoverErr
 }
 
 func (f *fakeTakeover) Abandon(context.Context, string) error { return f.abandonErr }
 
-func (f *fakeTakeover) Close(context.Context) error { return f.closeErr }
+func (f *fakeTakeover) Close(_ context.Context, jobID int64) error {
+	f.jobID = jobID
+	return f.closeErr
+}
 
-func (f *fakeTakeover) Snapshot(_ context.Context, which string) ([]byte, string, error) {
-	f.which = which
+func (f *fakeTakeover) Snapshot(_ context.Context, jobID int64, which string) ([]byte, string, error) {
+	f.jobID, f.which = jobID, which
 	if which == "backup" {
 		return f.backupBlob, "aw-before-20260904-101500.backup", f.snapshotErr
 	}
@@ -662,7 +755,7 @@ func TestRecoverRunsTheActionAndIsAudited(t *testing.T) {
 	ts, c, st := testServerWithTakeover(t, tk)
 	setupAndLogin(t, c, ts.URL)
 	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover",
-		`{"action":"restore","password":"label-password"}`)
+		`{"jobId":1,"action":"restore","password":"label-password"}`)
 	if resp.StatusCode != http.StatusOK || out["state"] != "running" {
 		t.Fatalf("recover = %d %v", resp.StatusCode, out)
 	}
@@ -696,7 +789,7 @@ func TestRecoverWithAnUnknownActionIs400(t *testing.T) {
 	tk := &fakeTakeover{recoverErr: fmt.Errorf("%w: %q", takeover.ErrUnknownAction, "reboot")}
 	ts, c, st := testServerWithTakeover(t, tk)
 	setupAndLogin(t, c, ts.URL)
-	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"action":"reboot"}`)
+	resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"jobId":1,"action":"reboot"}`)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("recover = %d %v", resp.StatusCode, out)
 	}
@@ -726,7 +819,7 @@ func TestRecoverThatCannotRunMapsToAConflict(t *testing.T) {
 		tk := &fakeTakeover{recoverErr: tc.err}
 		ts, c, _ := testServerWithTakeover(t, tk)
 		setupAndLogin(t, c, ts.URL)
-		resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"action":"restore"}`)
+		resp, out := doJSON(t, c, "POST", ts.URL+"/api/v1/takeover/recover", `{"jobId":1,"action":"restore"}`)
 		if resp.StatusCode != http.StatusConflict {
 			t.Fatalf("recover = %d %v", resp.StatusCode, out)
 		}

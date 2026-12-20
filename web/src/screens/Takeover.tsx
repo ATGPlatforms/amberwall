@@ -567,10 +567,10 @@ export function phaseOf(st: TakeoverStatus | null, edited: boolean): Phase {
 // copy card and on a failed card (P3). The failed card has no full-backup
 // link: the backup is locked, and only a done take-over's `router
 // credentials` prints its password.
-function SettingsTextLink() {
+function SettingsTextLink({ job }: { job: number }) {
   return (
     <ConfirmLink
-      href={api.snapshotUrl("export")}
+      href={api.snapshotUrl("export", job)}
       download
       className="aw-btn aw-btn-quiet"
       title="Save a copy of the old settings?"
@@ -662,6 +662,9 @@ export function Takeover() {
   // Whether the failed card's close dialog is open (P3). Closing hides the
   // set-up and returns the wizard to sign-in; nothing on the router changes.
   const [closing, setClosing] = useState(false);
+  // Whether a close request is in flight (C14). A ref, not state, so a second
+  // press landing before React re-renders sees it at once.
+  const closeInFlight = useRef(false);
 
   // The sign-in form. Unlike Connect.tsx's one-shot connect, this screen
   // keeps the typed credentials in memory for as long as the wizard might
@@ -1292,21 +1295,51 @@ export function Takeover() {
   // afterwards, and the password field appears because that fresh status
   // itself says needsPassword, not because of anything this function
   // inspects about the attempt's own outcome.
+  //
+  // The re-read can find another set-up, or none: the POST may be refused
+  // because the one on screen was closed or replaced in another window. Then
+  // this tab lets go of what it held for the old one — settings, review,
+  // phrase and tick — and says the POST's error again after that reset
+  // cleared it; the phrase and tick were consent to the set-up they were
+  // typed for (the review of #17, A2, C13). Nothing new was attempted, so
+  // the outcome slot is not re-keyed.
   const recover = async (action: "restore" | "retry" | "check" | "finish") => {
     setBusy(true);
     setErr("");
+    let jobChanged: ApiError | null = null;
+    let postErr = "";
+    let postDetail = "";
     try {
-      await api.recoverTakeover(action, pw || undefined);
+      await api.recoverTakeover(status?.id ?? 0, action, pw || undefined);
     } catch (ex) {
-      setErr(errMsg(ex), technicalDetail(ex));
+      if (ex instanceof ApiError && ex.status === 409 && ex.code === "job-changed") jobChanged = ex;
+      else {
+        postErr = errMsg(ex);
+        postDetail = technicalDetail(ex);
+        setErr(postErr, postDetail);
+      }
     } finally {
       // Never retain the admin password client-side after an attempt,
       // success or failure — the same rule Connect.tsx applies to its own
       // admin password field.
       setPw("");
     }
+    if (jobChanged) {
+      try {
+        await followCurrentSetUp(errMsg(jobChanged));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const fresh = await api.takeover();
+      if ((fresh.id ?? 0) !== (status?.id ?? 0)) {
+        resetToSignIn();
+        if (postErr) setErr(postErr, postDetail);
+        setStatus(fresh);
+        return;
+      }
       setStatus(fresh);
       // A retry, a restore or a finish is a new attempt: re-key the outcome
       // slot so a second failure with the SAME classification is a new event
@@ -1329,9 +1362,14 @@ export function Takeover() {
   // The put-back card's Start again and the failed card's Close this set-up
   // both close the set-up before resetToSignIn (P3), so a reload after
   // either stays at sign-in rather than showing the old card again.
+  // The phrase and the tick are consent to the set-up they were given for.
+  // The next one may be another router, or the computer may have moved
+  // since, so both are cleared too (C13).
   const startAgain = () => {
     setErr("");
     setPw("");
+    setPhrase("");
+    setWifiAcknowledged(false);
     setStatus({ id: 0, active: false, state: "", step: "", startedAt: "", messages: [], needsPassword: false });
   };
 
@@ -1346,25 +1384,60 @@ export function Takeover() {
     startAgain();
   };
 
+  // followCurrentSetUp is the way on for a page that was out of date (A2):
+  // it reads the server's current set-up first, then drops everything this
+  // tab held for the old one before showing the new one and the sentence
+  // that says why. A page out of date must not keep the old set-up's
+  // settings, review or phrase on screen for the new one. Reading first
+  // keeps the sign-in form from showing in between.
+  const followCurrentSetUp = async (sentence: string) => {
+    try {
+      const fresh = await api.takeover();
+      resetToSignIn();
+      setErr(sentence);
+      setStatus(fresh);
+    } catch (ex) {
+      resetToSignIn();
+      setErr(errMsg(ex), technicalDetail(ex));
+    }
+  };
+
   // closeSetup is P3's way out after an ending: the server hides the set-up
   // and keeps its credentials and its before-copy, and the wizard opens on
-  // sign-in. A 404 means it was already closed, which is just as good.
+  // sign-in. A 404 means it was already closed, which is just as good. A 409
+  // job-changed means the page was out of date: the dialog closes and the
+  // wizard follows the set-up the server has now, saying why (A2). A second
+  // call while one is in flight does nothing: two presses that land before
+  // React re-renders would post twice, and busy alone can't stop that, nor
+  // does the dialog's button read it (C14).
   const closeSetup = async () => {
-    setBusy(true);
-    setErr("");
+    if (closeInFlight.current) return;
+    closeInFlight.current = true;
     try {
-      await api.closeTakeover();
-    } catch (ex) {
-      if (!(ex instanceof ApiError && ex.status === 404)) {
-        setErr(errMsg(ex), technicalDetail(ex));
-        setBusy(false);
-        setClosing(false);
-        return;
+      setBusy(true);
+      setErr("");
+      try {
+        await api.closeTakeover(status?.id ?? 0);
+      } catch (ex) {
+        if (ex instanceof ApiError && ex.status === 409 && ex.code === "job-changed") {
+          setClosing(false);
+          await followCurrentSetUp(errMsg(ex));
+          setBusy(false);
+          return;
+        }
+        if (!(ex instanceof ApiError && ex.status === 404)) {
+          setErr(errMsg(ex), technicalDetail(ex));
+          setBusy(false);
+          setClosing(false);
+          return;
+        }
       }
+      setBusy(false);
+      setClosing(false);
+      resetToSignIn();
+    } finally {
+      closeInFlight.current = false;
     }
-    setBusy(false);
-    setClosing(false);
-    resetToSignIn();
   };
 
   // stopSetup is P12's door out. Before the reset nothing on the router has
@@ -1527,7 +1600,7 @@ export function Takeover() {
                 Amberwall kept a copy of your router's settings from before it started. It contains your old Wi-Fi
                 passwords, so keep it somewhere safe or delete it once you are happy.
               </p>
-              <SettingsTextLink />
+              <SettingsTextLink job={status.id} />
             </>
           )}
         </Card>
@@ -2168,9 +2241,9 @@ export function Takeover() {
                   and an async dialog cannot guard a navigation it is still
                   open over. ConfirmLink always cancels the click, asks, and
                   on a yes starts the download as a detached anchor. */}
-              <SettingsTextLink />
+              <SettingsTextLink job={status.id} />
               <ConfirmLink
-                href={api.snapshotUrl("backup")}
+                href={api.snapshotUrl("backup", status.id)}
                 download
                 className="aw-btn aw-btn-quiet"
                 title="Save a copy of the old settings?"

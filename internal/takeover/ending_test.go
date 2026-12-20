@@ -170,7 +170,7 @@ func TestTheEventAJobEndsOnGoesOutAfterItsRow(t *testing.T) {
 				return errors.New("dial tcp: connect: no route to host")
 			})
 			seen := watchEvents(t, j)
-			if _, err := j.Recover(ctx, "ajay", "restore", "pw"); err == nil {
+			if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); err == nil {
 				t.Fatal("a restore that reached nothing = nil, want its error")
 			}
 			return j, seen
@@ -350,7 +350,7 @@ func resumeWatched(t *testing.T, st *store.Store) (*Job, func() []atEvent) {
 func restoreWatched(t *testing.T, j *Job) (*Job, func() []atEvent) {
 	t.Helper()
 	seen := watchEvents(t, j)
-	if _, err := j.Recover(context.Background(), "ajay", "restore", "pw"); err != nil {
+	if _, err := j.Recover(context.Background(), "ajay", currentID(t, j), "restore", "pw"); err != nil {
 		t.Fatal(err)
 	}
 	return j, seen

@@ -15,6 +15,7 @@ import (
 var takeoverRouteOps = []struct{ path, method string }{
 	{"/api/v1/takeover", "post"}, {"/api/v1/takeover", "delete"}, {"/api/v1/takeover", "get"},
 	{"/api/v1/takeover/intent", "put"}, {"/api/v1/takeover/restore-saved", "post"},
+	{"/api/v1/takeover/close", "post"},
 	{"/api/v1/takeover/review", "post"}, {"/api/v1/takeover/confirm", "post"},
 	{"/api/v1/takeover/recover", "post"}, {"/api/v1/takeover/snapshot/{which}", "get"},
 }
@@ -190,6 +191,7 @@ func TestOpenAPIDocumentsLaunchChanges(t *testing.T) {
 		"put /api/v1/takeover/intent": true, "post /api/v1/takeover/restore-saved": true,
 		"post /api/v1/takeover/confirm": true, "get /api/v1/takeover": true,
 		"delete /api/v1/takeover": true, "get /api/v1/takeover/snapshot/{which}": true,
+		"post /api/v1/takeover/close": true,
 	}
 	routerFail := func(path, method string) {
 		t.Helper()

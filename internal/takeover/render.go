@@ -185,8 +185,10 @@ func (j *Job) Review(ctx context.Context, user, password string) (ReviewResult, 
 	}
 	defer func() { _ = s.Close() }()
 	// Where Amberwall's computer is now, on this session (launch-safety spec
-	// T7). The step below writes the row, the facts with it.
-	rereadHost(ctx, s, &job)
+	// T7). The step below writes the row, the facts with it. Review carries
+	// on with what the preflight read, as a preflight whose read fails does,
+	// and the failure is logged (C7).
+	_ = rereadHost(ctx, s, &job)
 	// The second look can find what sign-in could not, such as a lease that
 	// arrived since in a range the networks use (P7, bench 2). It is checked
 	// before anything reaches the router, and the refreshed facts are written

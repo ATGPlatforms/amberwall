@@ -672,17 +672,17 @@ func TestARefusedCertificateOffersOnlyAnotherTry(t *testing.T) {
 	if st := waitForFinish(t, j, StateFailed); st.NeedsPassword {
 		t.Error("the wizard asks for the admin password, want no field: another try signs in with Amberwall's own key")
 	}
-	if _, err := j.Recover(ctx, "ajay", "check", ""); !errors.Is(err, ErrWrongState) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "check", ""); !errors.Is(err, ErrWrongState) {
 		t.Errorf("check = %v, want ErrWrongState", err)
 	}
-	if _, err := j.Recover(ctx, "ajay", "restore", "pw"); !errors.Is(err, ErrWrongState) {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "restore", "pw"); !errors.Is(err, ErrWrongState) {
 		t.Errorf("restore = %v, want ErrWrongState", err)
 	}
 	mu.Lock()
 	signIns = nil
 	mu.Unlock()
 	srv.Exec = routerConsoleExec(srv) // the console answers normally again
-	if _, err := j.Recover(ctx, "ajay", "retry", ""); err != nil {
+	if _, err := j.Recover(ctx, "ajay", currentID(t, j), "retry", ""); err != nil {
 		t.Fatalf("retry = %v, want another try with Amberwall's own key", err)
 	}
 	mu.Lock()

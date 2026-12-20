@@ -321,3 +321,108 @@ func TestARadiosChannelIsComparedOnlyAgainstItsOwnProfile(t *testing.T) {
 		})
 	}
 }
+
+func TestLiveHashSeesARadiosOwnChannel(t *testing.T) {
+	prev := renderFixture(t, "hap-ax3-home.yaml")
+	plain := liveOf(t, prev).Hash()
+	hashWith := func(key string, vals map[string]string) string {
+		live := liveOf(t, prev)
+		withInherited(t, &live, key, vals)
+		return live.Hash()
+	}
+	t.Run("the profile's own values", func(t *testing.T) {
+		got := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     bench5GHzWidth,
+		})
+		if got != plain {
+			t.Errorf("a radio printing its profile's own values moved the hash: %s, want %s", got, plain)
+		}
+	})
+	t.Run("a width of its own", func(t *testing.T) {
+		got := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     "20mhz",
+		})
+		if got == plain {
+			t.Error("a radio's own width did not move the hash")
+		}
+	})
+	t.Run("another width of its own", func(t *testing.T) {
+		got := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     "40mhz",
+		})
+		if got == plain {
+			t.Error("another radio width did not move the hash")
+		}
+		if other := hashWith("wifi:radio:5g", map[string]string{
+			"channel.band":      bench5GHzBand,
+			"channel.frequency": bench5GHzFrequency,
+			"channel.width":     "20mhz",
+		}); got == other {
+			t.Error("two different radio widths share a hash")
+		}
+	})
+	t.Run("the guest interface's values", func(t *testing.T) {
+		got := hashWith("wifi:if:guest:5g", map[string]string{
+			"channel.width": "20mhz",
+		})
+		if got != plain {
+			t.Errorf("a guest interface's own width moved the hash: %s, want %s", got, plain)
+		}
+	})
+	// hashRekeyed hashes the 5 GHz radio re-keyed by rekey, with inherited as
+	// the channel values it prints: the same re-keyed live without the width
+	// is the comparison, because re-keying alone moves the hash.
+	hashRekeyed := func(rekey func(*Row), inherited map[string]string) string {
+		live := liveOf(t, prev)
+		st := mustMenu(t, &live, "/interface/wifi")
+		i := indexOfRow(st.Rows, Ref{Kind: RefAW, Value: "wifi:radio:5g"})
+		if i < 0 {
+			t.Fatal("the 5 GHz radio row is missing")
+		}
+		rekey(&st.Rows[i])
+		st.Rows[i].Inherited = inherited
+		setLiveMenu(&live, st)
+		return live.Hash()
+	}
+	width := map[string]string{
+		"channel.band":      bench5GHzBand,
+		"channel.frequency": bench5GHzFrequency,
+		"channel.width":     "20mhz",
+	}
+	t.Run("a radio keyed before M5b", func(t *testing.T) {
+		rekey := func(r *Row) { r.Ref = Ref{Kind: RefAW, Value: "wifi:if:home:5g"} }
+		if hashRekeyed(rekey, width) == hashRekeyed(rekey, nil) {
+			t.Error("a width of its own on a radio keyed before M5b did not move the hash")
+		}
+	})
+	t.Run("a radio not tagged yet", func(t *testing.T) {
+		rekey := func(r *Row) {
+			if r.Props["name"] == "" {
+				t.Fatal("the 5 GHz radio has no name")
+			}
+			r.Ref = Ref{Kind: RefName, Value: r.Props["name"]}
+		}
+		if hashRekeyed(rekey, width) == hashRekeyed(rekey, nil) {
+			t.Error("a width of its own on a radio not tagged yet did not move the hash")
+		}
+	})
+	t.Run("two values of its own, hashed again and again", func(t *testing.T) {
+		live := liveOf(t, prev)
+		withInherited(t, &live, "wifi:radio:5g", map[string]string{
+			"channel.frequency": "5865",
+			"channel.width":     "20mhz",
+		})
+		first := live.Hash()
+		for i := range 20 {
+			if got := live.Hash(); got != first {
+				t.Fatalf("hash call %d = %s, want %s: map order must not reach the hash", i+1, got, first)
+			}
+		}
+	})
+}

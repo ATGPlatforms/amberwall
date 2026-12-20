@@ -114,6 +114,12 @@ func (j *Job) backupLocked(ctx context.Context, job store.TakeoverJob) bool {
 // version, and both the wizard's done step and Maintain's later reveal want it
 // long after the job that took it has ended.
 //
+// jobID is the set-up the page shows, the id GET /takeover gave it (the
+// review of #17, A3); 0 means the latest set-up, unbound, so a download that
+// names no set-up answers about the latest one as before. Any other id is
+// refused as ErrJobChanged before anything is read back, because the page
+// that sent it was out of date.
+//
 // No job at all, or a job that never got as far as taking a copy (aborted
 // before step 2 ever ran), both answer ErrNoJob: from the caller's side,
 // "there is nothing to show" is the same fact either way. which outside
@@ -122,13 +128,16 @@ func (j *Job) backupLocked(ctx context.Context, job store.TakeoverJob) bool {
 // anything else with its own 404 before this is ever called, but this is a
 // public method of the package and must fail closed on its own terms too,
 // not rely on every caller re-deriving the same closed set correctly.
-func (j *Job) Snapshot(ctx context.Context, which string) ([]byte, string, error) {
+func (j *Job) Snapshot(ctx context.Context, jobID int64, which string) ([]byte, string, error) {
 	job, ok, err := j.latest(ctx)
 	if err != nil {
 		return nil, "", err
 	}
 	if !ok {
 		return nil, "", ErrNoJob
+	}
+	if jobID != 0 && job.ID != jobID {
+		return nil, "", ErrJobChanged
 	}
 	snap, ok, err := j.cfg.Store.Takeover.Snapshot(ctx, job.ID)
 	if err != nil {

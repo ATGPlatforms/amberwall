@@ -33,7 +33,7 @@ func TestJobSnapshotReturnsTheStoredCopyWithFilenames(t *testing.T) {
 	}
 	j := New(Config{Store: st})
 
-	data, name, err := j.Snapshot(ctx, "export")
+	data, name, err := j.Snapshot(ctx, 0, "export")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestJobSnapshotReturnsTheStoredCopyWithFilenames(t *testing.T) {
 		t.Errorf("export filename = %q", name)
 	}
 
-	data, name, err = j.Snapshot(ctx, "backup")
+	data, name, err = j.Snapshot(ctx, 0, "backup")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,15 +75,53 @@ func TestSnapshotStillAnswersAfterADisconnect(t *testing.T) {
 	if err := st.Takeover.CloseFinished(ctx); err != nil {
 		t.Fatal(err)
 	}
-	data, name, err := New(Config{Store: st}).Snapshot(ctx, "backup")
+	data, name, err := New(Config{Store: st}).Snapshot(ctx, 0, "backup")
 	if err != nil || len(data) != 2 || name != "aw-before-20260904-101500.backup" {
 		t.Fatalf("the copy after a Disconnect = %v %q (%v), want the stored backup", data, name, err)
 	}
 }
 
+// TestSnapshotRefusesASetUpThePageDidNotShow is the review of #17, A3: a
+// snapshot request that names no set-up asks about the latest one, and one
+// that names the latest set-up's id is answered; a request naming any other
+// set-up is refused as ErrJobChanged, because the page that sent it was out
+// of date.
+func TestSnapshotRefusesASetUpThePageDidNotShow(t *testing.T) {
+	ctx := context.Background()
+	st := emptyStore(t)
+	job, err := st.Takeover.Put(ctx, store.TakeoverJob{
+		State: string(StateDone), Step: string(StepAudit), RouterBackup: "aw-before-20260904-101500"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Takeover.PutSnapshot(ctx, store.TakeoverSnapshot{
+		JobID: job.ID, RouterBackup: job.RouterBackup, Export: "/system identity", Backup: []byte{0x00, 0x42},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Takeover.CloseFinished(ctx); err != nil {
+		t.Fatal(err)
+	}
+	j := New(Config{Store: st})
+	id := lastJob(t, j).ID
+	for _, named := range []int64{id, 0} {
+		data, _, err := j.Snapshot(ctx, named, "export")
+		if err != nil || string(data) != "/system identity" {
+			t.Errorf("snapshot(%d) = %q (%v); want the stored export", named, data, err)
+		}
+	}
+	data, _, err := j.Snapshot(ctx, id+1, "export")
+	if !errors.Is(err, ErrJobChanged) {
+		t.Errorf("snapshot for another set-up = %v; want ErrJobChanged", err)
+	}
+	if data != nil {
+		t.Errorf("snapshot for another set-up = %q; want nil bytes", data)
+	}
+}
+
 func TestJobSnapshotWithNoJobAtAllIsErrNoJob(t *testing.T) {
 	j := New(Config{Store: emptyStore(t)})
-	if _, _, err := j.Snapshot(context.Background(), "export"); !errors.Is(err, ErrNoJob) {
+	if _, _, err := j.Snapshot(context.Background(), 0, "export"); !errors.Is(err, ErrNoJob) {
 		t.Fatalf("err = %v, want ErrNoJob", err)
 	}
 }
@@ -99,7 +137,7 @@ func TestJobSnapshotWithNoSnapshotYetIsErrNoJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := New(Config{Store: st})
-	if _, _, err := j.Snapshot(ctx, "export"); !errors.Is(err, ErrNoJob) {
+	if _, _, err := j.Snapshot(ctx, 0, "export"); !errors.Is(err, ErrNoJob) {
 		t.Fatalf("err = %v, want ErrNoJob", err)
 	}
 }
@@ -126,7 +164,7 @@ func TestJobSnapshotWithAnUnknownWhichIsErrNoJob(t *testing.T) {
 	}
 	j := New(Config{Store: st})
 	for _, which := range []string{"anything", "Backup", "EXPORT", ""} {
-		data, _, err := j.Snapshot(ctx, which)
+		data, _, err := j.Snapshot(ctx, 0, which)
 		if !errors.Is(err, ErrNoJob) {
 			t.Errorf("which=%q err = %v, want ErrNoJob", which, err)
 		}

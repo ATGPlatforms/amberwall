@@ -131,14 +131,22 @@ func TestOpenAPIDocumentsTheTakeoverChanges(t *testing.T) {
 		}, nil},
 		{"recover's wrong states", "/api/v1/takeover/recover", "post", "409", []string{
 			"The action cannot be served in the state the set-up is in.", "A retry runs the review again",
-			"router-not-answering",
+			"router-not-answering", "jobId", "job-changed",
 		}, []string{"routeros-too-old"}},
+		{"close names its set-up", "/api/v1/takeover/close", "post", "409", []string{
+			"jobId", "job-changed", "has not ended",
+		}, nil},
+		{"close's body", "/api/v1/takeover/close", "post", "400", []string{"not valid JSON"}, nil},
 		{"start refuses a second set-up", "/api/v1/takeover", "post", "409", []string{
 			"A set-up is already in progress, so another cannot start",
 		}, []string{"routeros-too-old"}},
 		{"the snapshot's missing copy", "/api/v1/takeover/snapshot/{which}", "get", "404", []string{
 			"There is no set-up, no copy was kept, or which is neither export nor backup.",
+			"job is not a whole number above 0",
 		}, nil},
+		{"the snapshot names its set-up", "/api/v1/takeover/snapshot/{which}", "get", "409", []string{
+			"?job=", "job-changed",
+		}, []string{"routeros-too-old"}},
 		{"the snapshot's backup needs reveal", "/api/v1/takeover/snapshot/{which}", "get", "403", []string{
 			"served only with ?reveal=1",
 		}, nil},
@@ -214,7 +222,6 @@ func TestOpenAPIDocumentsTheTakeoverChanges(t *testing.T) {
 		{"abandon documents no sign-in 400", "/api/v1/takeover", "delete", "400"},
 		{"restore-saved documents no sign-in 400", "/api/v1/takeover/restore-saved", "post", "400"},
 		{"the snapshot documents no sign-in 400", "/api/v1/takeover/snapshot/{which}", "get", "400"},
-		{"the snapshot documents no routeros-too-old 409", "/api/v1/takeover/snapshot/{which}", "get", "409"},
 	} {
 		if _, ok := spec.Paths[tc.path][tc.method].Responses[tc.status]; ok {
 			t.Errorf("%s %s still documents a %s it cannot answer", tc.method, tc.path, tc.status)

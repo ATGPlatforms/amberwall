@@ -60,8 +60,9 @@ type Row struct {
 	// LiveFromRendered builds.
 	Profiles map[string]string
 	// Inherited carries the menu's Inherited values as printed, non-empty
-	// ones only. They are never in Props, so never compared, fingerprinted
-	// or hashed with them.
+	// ones only. They are never in Props, so they are never compared or
+	// fingerprinted with them. The differ and Live.Hash see a radio's only
+	// through inlineChannel.
 	Inherited map[string]string
 }
 
@@ -550,8 +551,9 @@ func indexOfRow(rows []Row, ref Ref) int {
 // an earlier build computed equals one this build computes: a review page
 // opened before an upgrade is refused once as out of date (ErrStaleHash), and
 // the household reviews again, this time seeing everything the new build
-// plans (M5b plan, Review Focus 1). Change it whenever rowDigest changes.
-const liveHashFormat = "live-hash m5b\n"
+// plans (M5b plan, Review Focus 1). Change it whenever what Hash digests
+// changes, rowDigest or the inline lines.
+const liveHashFormat = "live-hash inline-channel\n"
 
 // Hash is the stale-preview check of spec §4.3: a SHA-256 over the canonical
 // managed set. Row order contributes only for ordered menus, where order is
@@ -573,6 +575,19 @@ func (l Live) Hash() string {
 				fmt.Fprintf(h, "  %d ", i)
 			}
 			fmt.Fprintf(h, "  %s %s\n", r.Ref, rowDigest(st.Menu, r.Props))
+			if isPhysicalRadio(st.Menu, r) {
+				inline := inlineChannel(l, r)
+				if len(inline) > 0 {
+					keys := make([]string, 0, len(inline))
+					for k := range inline {
+						keys = append(keys, k)
+					}
+					sort.Strings(keys)
+					for _, k := range keys {
+						fmt.Fprintf(h, "    inline %s=%s\n", k, inline[k])
+					}
+				}
+			}
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil))

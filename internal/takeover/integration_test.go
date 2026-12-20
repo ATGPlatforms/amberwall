@@ -776,7 +776,7 @@ func brokenTakeover(t *testing.T, rig *chrRig, place func(script string) (string
 	// off (launch-safety spec T3).
 	noSetUpFileOn(t, rig, failedJobKey(t, st), "after the refused line stopped the take-over")
 
-	if _, err := j.Recover(ctx, "ci", "restore", rig.password); err != nil {
+	if _, err := j.Recover(ctx, "ci", currentID(t, j), "restore", rig.password); err != nil {
 		t.Fatal(err)
 	}
 	restored := waitForJobState(t, j, StateRestored, RestoreWait+time.Minute)
@@ -810,11 +810,11 @@ func brokenTakeover(t *testing.T, rig *chrRig, place func(script string) (string
 // with RouterOS's header for one, 88 ac a1 b1, which RC-15 recorded.
 func noMarkersInTheCopy(ctx context.Context, t *testing.T, j *Job) {
 	t.Helper()
-	export, _, err := j.Snapshot(ctx, "export")
+	export, _, err := j.Snapshot(ctx, 0, "export")
 	if err != nil {
 		t.Fatal(err)
 	}
-	backup, name, err := j.Snapshot(ctx, "backup")
+	backup, name, err := j.Snapshot(ctx, 0, "backup")
 	if err != nil {
 		t.Fatal(err)
 	}

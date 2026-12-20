@@ -177,7 +177,7 @@ func checkedAfterReset(t *testing.T, at map[string]string) (Status, []routeros.S
 			return answers(ctx, sc)
 		}
 	})
-	got, err := j.Recover(context.Background(), "ajay", "check", "")
+	got, err := j.Recover(context.Background(), "ajay", currentID(t, j), "check", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestAKeylessRowIsUnreachableNotFactoryDefaults(t *testing.T) {
 			return refuses(ctx, sc)
 		}
 	})
-	got, err := j.Recover(ctx, "ajay", "check", "")
+	got, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestAnUnreachableWifiJobSaysWhichNetworkToJoin(t *testing.T) {
 			}
 			srv, _ := routerConsole(t)
 			j, _ := testJobOn(t, st, afterResetFake(), srv, func(c *Config) { c.DialSSH = silentDial })
-			got, err := j.Recover(ctx, "ajay", "check", "")
+			got, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -467,7 +467,7 @@ func TestAnUnreachableRenumberedJobSaysToUnplugTheCable(t *testing.T) {
 			}
 			srv, _ := routerConsole(t)
 			j, _ := testJobOn(t, st, afterResetFake(), srv, func(c *Config) { c.DialSSH = silentDial })
-			got, err := j.Recover(ctx, "ajay", "check", "")
+			got, err := j.Recover(ctx, "ajay", currentID(t, j), "check", "")
 			if err != nil {
 				t.Fatal(err)
 			}

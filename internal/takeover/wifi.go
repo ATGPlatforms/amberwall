@@ -66,23 +66,24 @@ func withWifiWarning(warnings []string, host HostSide) []string {
 // MikroTik spec D2) — and re-reads the side against the stored internet path
 // and gateway with them. The same list gives each port's link again (Links),
 // so what the review says about the cable follows a cable moved since the
-// preflight. A read that fails, either one, is logged and keeps what the
-// preflight read, Port, side and links included, as a preflight whose read
-// fails carries on.
-func rereadHost(ctx context.Context, s *routeros.SSH, job *store.TakeoverJob) {
+// preflight. A read that fails — the interface list, the addresses, the ARP
+// table, the bridge host table or the Wi-Fi clients — is logged and returns
+// the error, keeping the facts it had, Port, side and links included: Review
+// carries on with the old facts, and Confirm stops before the reset (C7).
+func rereadHost(ctx context.Context, s *routeros.SSH, job *store.TakeoverJob) error {
 	pf, ok := preflightOf(job)
 	if !ok {
-		return
+		return nil
 	}
 	facts, err := readInterfaces(ctx, s)
 	if err != nil {
 		slog.Warn("could not tell which side of the router Amberwall is on", "err", err)
-		return
+		return err
 	}
 	host, err := readHostSide(ctx, s, job.HostIP, pf.internetPath(facts), pf.Internet.Gateway, facts)
 	if err != nil {
 		slog.Warn("could not tell which side of the router Amberwall is on", "err", err)
-		return
+		return err
 	}
 	pf.Host = host
 	pf.Links = portLinks(facts)
@@ -90,6 +91,7 @@ func rereadHost(ctx context.Context, s *routeros.SSH, job *store.TakeoverJob) {
 	if facts, err := json.Marshal(pf); err == nil {
 		job.Facts = facts
 	}
+	return nil
 }
 
 // interfacePrintCmd is the read readInterfaces makes.

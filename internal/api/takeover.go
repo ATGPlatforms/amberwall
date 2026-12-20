@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/ATGPlatforms/amberwall/internal/reconcile"
@@ -28,13 +29,14 @@ type Takeoverer interface {
 	AcceptUntested(ctx context.Context, user string) (takeover.Status, error)
 	Review(ctx context.Context, user, password string) (takeover.ReviewResult, error)
 	Confirm(ctx context.Context, user, phrase, password string, wifiAcknowledged bool) error
-	Recover(ctx context.Context, user, action, password string) (takeover.Status, error)
+	Recover(ctx context.Context, user string, jobID int64, action, password string) (takeover.Status, error)
 	Abandon(ctx context.Context, user string) error
-	Close(ctx context.Context) error
+	Close(ctx context.Context, jobID int64) error
 	// Snapshot returns one of the pair kept before Amberwall touched the
 	// router — the decrypted text export or the binary backup — plus the
-	// filename a browser should save it as; see handleTakeoverSnapshot.
-	Snapshot(ctx context.Context, which string) ([]byte, string, error)
+	// filename a browser should save it as; see handleTakeoverSnapshot. A
+	// jobID of 0 means the latest set-up, unbound.
+	Snapshot(ctx context.Context, jobID int64, which string) ([]byte, string, error)
 	Events() <-chan reconcile.Event
 }
 
@@ -82,6 +84,11 @@ const reviewExpiredMessage = "This review has expired. Check it again."
 // Check again is the button that asks the router once more.
 const notAnsweringYetMessage = "The router isn't answering yet, so Amberwall can't tell which sign-in it takes. Give it another minute, then press Check again."
 
+// jobChangedMessage is the 409 Close, Recover and the snapshot download answer
+// when the request named a set-up other than the current one (the review of
+// #17, A2, A3): the page that sent it was out of date. Nothing was done.
+const jobChangedMessage = "Nothing was done, because this page was out of date: its set-up has been closed, or a new one has started, perhaps in another window."
+
 // takeoverError maps the job's sentinels the way reconcileError maps
 // reconcile's: 400 for something the request itself got wrong, 404 for
 // "there is nothing to act on", 409 for state the request cannot satisfy
@@ -117,6 +124,12 @@ func (s *Server) takeoverError(w http.ResponseWriter, op string, err error) {
 	// router failure, so it answers what reconcileError answers.
 	case errors.Is(err, reconcile.ErrListsSyncing):
 		writeErr(w, http.StatusConflict, listsSyncingMessage)
+	// Close, Recover and the snapshot download for a set-up other than the
+	// one named: the page that sent it was out of date (the review of #17,
+	// A2, A3). Its own sentence and code, so the wizard can drop the old
+	// set-up and show the status again; nothing was done.
+	case errors.Is(err, takeover.ErrJobChanged):
+		writeErrCode(w, http.StatusConflict, jobChangedMessage, "job-changed")
 	case errors.Is(err, takeover.ErrJobActive), errors.Is(err, takeover.ErrWrongState),
 		errors.Is(err, takeover.ErrNeedPassword), errors.Is(err, reconcile.ErrApplyInProgress):
 		writeErr(w, http.StatusConflict, clientTakeoverMessage(err))
@@ -217,9 +230,16 @@ func (s *Server) handleTakeoverAbandon(w http.ResponseWriter, r *http.Request) {
 
 // handleTakeoverClose is POST /takeover/close: hide a set-up that failed or
 // was put back. Nothing on the router changes, and the job keeps its
-// credentials and "before Amberwall" copy — see Job.Close.
+// credentials and "before Amberwall" copy — see Job.Close. The body is
+// {"jobId": N}, the id of the set-up the page shows.
 func (s *Server) handleTakeoverClose(w http.ResponseWriter, r *http.Request) {
-	if err := s.cfg.Takeover.Close(r.Context()); err != nil {
+	var req struct {
+		JobID int64 `json:"jobId"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := s.cfg.Takeover.Close(r.Context(), req.JobID); err != nil {
 		s.takeoverError(w, opTakeoverOther, err)
 		return
 	}
@@ -360,6 +380,9 @@ func (s *Server) handleTakeoverConfirm(w http.ResponseWriter, r *http.Request) {
 // shows up on the "takeover" SSE stream and in GET /takeover.
 func (s *Server) handleTakeoverRecover(w http.ResponseWriter, r *http.Request) {
 	var req struct {
+		// JobID is the set-up the page shows (the review of #17, A2): the id
+		// GET /takeover gave it. Absent reads as 0, which names no set-up.
+		JobID  int64  `json:"jobId"`
 		Action string `json:"action"`
 		// Password is the router's admin password, typed again. It is
 		// optional, and only "Put back what you had" needs it: the job drops
@@ -370,7 +393,7 @@ func (s *Server) handleTakeoverRecover(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	st, err := s.cfg.Takeover.Recover(r.Context(), userName(r), req.Action, req.Password)
+	st, err := s.cfg.Takeover.Recover(r.Context(), userName(r), req.JobID, req.Action, req.Password)
 	if err != nil {
 		s.takeoverError(w, opTakeoverOther, err)
 		return
@@ -397,18 +420,32 @@ func (s *Server) handleTakeoverRecover(w http.ResponseWriter, r *http.Request) {
 // below now keys on !reveal alone, not on which, so it holds for every value
 // which is allowed to be, not just the one this handler happens to check for
 // today.
+//
+// ?job=N names the set-up the page shows, the id GET /takeover gave it
+// (the review of #17, A3); without it the latest set-up's copy is served. A
+// job that is present but not a whole number above 0 answers 404, as an
+// unknown which does, before the job is consulted.
 func (s *Server) handleTakeoverSnapshot(w http.ResponseWriter, r *http.Request) {
 	which := r.PathValue("which")
 	if which != "export" && which != "backup" {
 		writeErr(w, http.StatusNotFound, "there is no such copy")
 		return
 	}
+	var jobID int64
+	if raw := r.URL.Query().Get("job"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			writeErr(w, http.StatusNotFound, "there is no such copy")
+			return
+		}
+		jobID = id
+	}
 	reveal := r.URL.Query().Get("reveal") == "1"
 	// Snapshot first (fix round 1, minor 9): a job with no snapshot at all
 	// must answer 404 the same way whether the caller asked for the backup
 	// or the export, rather than a backup request seeing 403 before the 404
 	// underneath it ever gets a chance to apply.
-	data, name, err := s.cfg.Takeover.Snapshot(r.Context(), which)
+	data, name, err := s.cfg.Takeover.Snapshot(r.Context(), jobID, which)
 	if err != nil {
 		s.takeoverError(w, opTakeoverOther, err)
 		return
