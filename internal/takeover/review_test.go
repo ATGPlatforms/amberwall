@@ -854,14 +854,18 @@ func TestReviewKeepsThePreflightsReadWhenTheInterfaceReadFails(t *testing.T) {
 
 // TestReviewKeepsWhatItReadWhenOnlyThePortReadFails is B2: when only the
 // bridge host table read fails, Review keeps the host, links and warnings the
-// look read, without the port, rather than the sign-in's facts.
+// look read — a cable moved since the sign-in among them — without the port,
+// rather than the sign-in's facts.
 func TestReviewKeepsWhatItReadWhenOnlyThePortReadFails(t *testing.T) {
 	ctx := context.Background()
 	srv, facts := rereadConsole(t)
 	j, _ := testJobWith(t, takenOverFake(), srv, hostAt("192.168.88.30"))
 	startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
-	// Since the sign-in, the upstream has moved and the computer is on the
-	// router's Wi-Fi.
+	// Since the sign-in, a cable has left ether1 for ether2, the upstream has
+	// moved and the computer is on the router's Wi-Fi.
+	moved := strings.Replace(strings.Replace(ax3Interfaces, " 0 R  name=ether1 ", " 0    name=ether1 ", 1),
+		" 1  S name=ether2 ", " 1 RS name=ether2 ", 1)
+	facts.setInterfaces(moved + " 7   name=bridge1 default-name= type=bridge\n")
 	srv.Exec = withHostReads(routerConsoleExecAs(srv, facts), hostReads{
 		addresses: "0 address=192.168.88.1/24 network=192.168.88.0 interface=bridge1 actual-interface=bridge1 vrf=main\r\n" +
 			"1 D address=203.0.113.15/24 network=203.0.113.0 interface=ether1 actual-interface=ether1 vrf=main\r\n\r\n",
@@ -882,11 +886,19 @@ func TestReviewKeepsWhatItReadWhenOnlyThePortReadFails(t *testing.T) {
 	if host := hostOf(t, st); host != want {
 		t.Errorf("host after the review = %+v, want %+v", host, want)
 	}
+	wantLinks := map[string]bool{"ether1": false, "ether2": true, "ether3": false, "ether4": false, "ether5": false}
+	if st.Facts == nil {
+		t.Fatal("Review left no facts")
+	}
+	if !maps.Equal(st.Facts.Links, wantLinks) {
+		t.Errorf("links after the review = %v, want %v", st.Facts.Links, wantLinks)
+	}
 	if warnings := factWarningsOf(t, st); !slices.Contains(warnings, privateWifiWarningOn("Attic")) {
 		t.Errorf("warnings = %q, want %q", warnings, privateWifiWarningOn("Attic"))
 	}
 	if !strings.Contains(logs.String(),
-		`level=WARN msg="could not tell which side of the router Amberwall is on" err=`) {
+		`level=WARN msg="could not tell which side of the router Amberwall is on" err=`) ||
+		!strings.Contains(logs.String(), "could not read which port the computer running Amberwall is on") {
 		t.Errorf("the failed port read was not logged: %q", logs.String())
 	}
 }
