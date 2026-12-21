@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -427,23 +428,29 @@ func (s *Server) handleTakeoverRecover(w http.ResponseWriter, r *http.Request) {
 // (the review of #17, A3); without it the latest set-up's copy is served. A
 // job that is present, even empty, and is not a whole number above 0 answers
 // 404, as an unknown which does, before the job is consulted (the review of
-// #18, B3).
+// #18, B3). A query that cannot be read answers 404 too, before anything else
+// reads it: a malformed pair may have been job (the review of #18, B3).
 func (s *Server) handleTakeoverSnapshot(w http.ResponseWriter, r *http.Request) {
 	which := r.PathValue("which")
 	if which != "export" && which != "backup" {
 		writeErr(w, http.StatusNotFound, "there is no such copy")
 		return
 	}
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "there is no such copy")
+		return
+	}
 	var jobID int64
-	if r.URL.Query().Has("job") {
-		id, err := strconv.ParseInt(r.URL.Query().Get("job"), 10, 64)
+	if q.Has("job") {
+		id, err := strconv.ParseInt(q.Get("job"), 10, 64)
 		if err != nil || id <= 0 {
 			writeErr(w, http.StatusNotFound, "there is no such copy")
 			return
 		}
 		jobID = id
 	}
-	reveal := r.URL.Query().Get("reveal") == "1"
+	reveal := q.Get("reveal") == "1"
 	// Snapshot first (fix round 1, minor 9): a job with no snapshot at all
 	// must answer 404 the same way whether the caller asked for the backup
 	// or the export, rather than a backup request seeing 403 before the 404

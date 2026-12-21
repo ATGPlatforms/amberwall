@@ -144,6 +144,7 @@ func TestOpenAPIDocumentsTheTakeoverChanges(t *testing.T) {
 		{"the snapshot's missing copy", "/api/v1/takeover/snapshot/{which}", "get", "404", []string{
 			"There is no set-up, no copy was kept, or which is neither export nor backup.",
 			"job is not a whole number above 0",
+			"the query can't be read",
 		}, nil},
 		{"the snapshot names its set-up", "/api/v1/takeover/snapshot/{which}", "get", "409", []string{
 			"?job=", "job-changed",
