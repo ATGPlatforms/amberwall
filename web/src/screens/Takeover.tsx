@@ -1098,7 +1098,10 @@ export function Takeover() {
   // offered — held in `status.intent` since Start's response (never
   // re-fetched, per the rule that generated passwords are shown in clear
   // exactly once), or from a GET /takeover response after a reload. It never
-  // itself touches the server.
+  // itself touches the server. The found step's buttons clear the step's line
+  // through acceptUntestedThen (M5c spec §3.9); the seeding keeps it, so an
+  // out-of-date page's sentence or a recovery's error stays on the settings
+  // step (the review of #18, B4).
   const enterNetwork = (intentText: string) => {
     const fields = safeReadFields(intentText);
     const enteredMore = safeReadMoreSettings(intentText);
@@ -1122,10 +1125,6 @@ export function Takeover() {
     setIntent(intentText);
     setPassword("");
     setEdited(true);
-    // Moving on clears the step's line (M5c spec §3.9): a refusal on the
-    // first step, such as a restore the server turned away, is not the
-    // network step's.
-    setErr("");
   };
 
   // Seed the network step from `status.intent` the first time it renders

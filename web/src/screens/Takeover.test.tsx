@@ -2307,11 +2307,37 @@ test("a recovery that finds a newer set-up lets go of the old settings, phrase a
   await userEvent.click(screen.getByRole("button", { name: "Check again" }));
   expect(await screen.findByRole("heading", { name: "Your network" })).toBeInTheDocument();
   await waitFor(() => expect(screen.getByLabelText("Wi-Fi password")).toHaveValue("birch-lantern-quartz-otter-88"));
+  // The recovery's error stays on the settings step the seeding lands on (the
+  // review of #18, B4).
+  expect(screen.getByRole("alert")).toHaveTextContent(recoverNoSetUp);
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
   expect(within(card).getByLabelText('Type "take over" to confirm')).toHaveValue("");
   expect(within(card).getByRole("checkbox", { name: wifiTick })).not.toBeChecked();
   expect(within(card).getByRole("button", { name: "Set up my router" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a page out of date that closes onto a newer set-up's settings step says why there", async () => {
+  let closed = false;
+  mockTakeover(failedUnreachable, {
+    onPost: (u) => {
+      if (u.endsWith("/takeover/close")) {
+        closed = true;
+        return new Response(JSON.stringify({ error: jobChangedSentence, code: "job-changed" }), { status: 409 });
+      }
+      return {};
+    },
+    onGet: (u) => (closed && u.endsWith("/takeover") ? newerConfig : undefined),
+  });
+  show();
+  expect(await screen.findByRole("heading", { name: "The router has not come back" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close this set-up" }));
+  await userEvent.click(screen.getByRole("button", { name: "Close it" }));
+  expect(await screen.findByRole("heading", { name: "Your network" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("Wi-Fi password")).toHaveValue("birch-lantern-quartz-otter-88"));
+  expect(screen.getByRole("alert")).toHaveTextContent(jobChangedSentence);
+  expect(fetchMethods().filter((m) => m.startsWith("POST"))).toEqual(["POST /api/v1/takeover/close"]);
 });
 
 test("a recovery that finds no set-up lets go of the old one and opens the next at its found step", async () => {
