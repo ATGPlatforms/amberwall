@@ -762,6 +762,196 @@ test("a confirm refused for the Wi-Fi tick shows the box and the warning, and ke
   ]);
 });
 
+// The read after the Wi-Fi refusal goes by what it finds (G2): another
+// window's set-up, or none, means the page was out of date, so the old
+// settings, review, phrase and tick are let go (C13) and the sentence says
+// why.
+const outOfDateSentence =
+  "Nothing was done, because this page was out of date: its set-up has been closed, or a new one has started, " +
+  "perhaps in another window.";
+
+test("a confirm refused for the Wi-Fi tick, read after another window started a new set-up, lets go of the old one", async () => {
+  const old = { id: 7, active: true, state: "reviewed", step: "render", facts: wiredFacts, intent: intentYaml,
+    messages: [], needsPassword: false };
+  const replacement = { id: 8, active: true, state: "configured", step: "preflight", facts: preflight,
+    intent: intentYaml.replace("name: Amberwall,", "name: Another Network,"), messages: [], needsPassword: false };
+  const posted: string[] = [];
+  let replaced = false;
+  mockTakeover(old, {
+    onGet: (u) => (u.endsWith("/takeover") && replaced ? replacement : undefined),
+    onPost: (u) => {
+      posted.push(u);
+      if (u.endsWith("/takeover/confirm")) {
+        replaced = true;
+        return new Response(JSON.stringify({
+          error: "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.",
+          code: "wifi-not-acknowledged",
+        }), { status: 409 });
+      }
+      return {};
+    },
+  });
+  show();
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  expect(await screen.findByRole("heading", { name: "Your network" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("Wi-Fi name")).toHaveValue("Another Network"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(outOfDateSentence);
+  expect(screen.queryByLabelText('Type "take over" to confirm')).not.toBeInTheDocument();
+  expect(screen.queryByText("What Amberwall will send to your router")).not.toBeInTheDocument();
+  expect(posted.filter((u) => u.endsWith("/takeover/confirm"))).toHaveLength(1);
+});
+
+test("a confirm refused for the Wi-Fi tick, read after another window reviewed a new set-up, keeps none of the old review", async () => {
+  const old = { id: 7, active: true, state: "reviewed", step: "render", facts: wiredFacts, intent: intentYaml,
+    messages: [], needsPassword: false };
+  const replacement = { id: 8, active: true, state: "reviewed", step: "render", facts: wiredFacts,
+    intent: intentYaml, messages: [], needsPassword: false };
+  const posted: string[] = [];
+  let replaced = false;
+  mockTakeover(old, {
+    onGet: (u) => (u.endsWith("/takeover") && replaced ? replacement : undefined),
+    onPost: (u) => {
+      posted.push(u);
+      if (u.endsWith("/takeover/confirm")) {
+        replaced = true;
+        return new Response(JSON.stringify({
+          error: "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.",
+          code: "wifi-not-acknowledged",
+        }), { status: 409 });
+      }
+      return {};
+    },
+  });
+  show();
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(outOfDateSentence);
+  const next = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  expect(within(next).getByLabelText('Type "take over" to confirm')).toHaveValue("");
+  expect(within(next).queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(within(next).queryByText("What Amberwall will send to your router")).not.toBeInTheDocument();
+  expect(within(next).getByRole("button", { name: "Set up my router" })).toHaveAttribute("aria-disabled", "true");
+  expect(posted.filter((u) => u.endsWith("/takeover/confirm"))).toHaveLength(1);
+});
+
+// The same set-up, reviewed again by the status read: the review's old
+// warnings give way to the read's newer ones, while the script, dry run,
+// phrase and tick the review step holds stay.
+test("a confirm refused for the Wi-Fi tick after a review shows the warnings the router has now", async () => {
+  const cableOut = "Your internet cable isn't plugged in now. When the router restarts, plug it into ether1. " +
+    "Until you do, the router has no internet, and the set-up waits for it.";
+  const configured = { id: 7, active: true, state: "configured", step: "preflight", facts: wiredFacts,
+    intent: defaultsIntent, messages: [], needsPassword: false };
+  let reviewed = false;
+  let refused = false;
+  mockTakeover(configured, {
+    onGet: (u) => {
+      if (!u.endsWith("/takeover")) return undefined;
+      return reviewed
+        ? { id: 7, active: true, state: "reviewed", step: "render", facts: refused ? wifiFacts : wiredFacts,
+            intent: defaultsIntent, ...(refused ? { warnings: [{ path: "wan.interface", message: cableOut }] } : {}),
+            messages: [], needsPassword: false }
+        : configured;
+    },
+    onPost: (u) => {
+      if (u.endsWith("/takeover/intent")) return configured;
+      if (u.endsWith("/takeover/review")) {
+        reviewed = true;
+        return { dryRun: "# dry run", script: "# script", routerBackup: "aw-before-20260904-101500",
+          phrase: "take over", warnings: [renumberWarning] };
+      }
+      if (u.endsWith("/takeover/confirm")) {
+        refused = true;
+        return new Response(JSON.stringify({
+          error: "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.",
+          code: "wifi-not-acknowledged",
+        }), { status: 409 });
+      }
+      return {};
+    },
+  });
+  show();
+  const network = (await screen.findByRole("heading", { name: "Your network" })).closest(".aw-card") as HTMLElement;
+  await waitFor(() => expect(within(network).getByLabelText("Wi-Fi name")).toHaveValue("Amberwall"));
+  await userEvent.click(within(network).getByRole("button", { name: "Continue" }));
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  expect(within(card).getByText(renumberWarning)).toHaveClass("warn");
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  expect(await within(card).findByRole("checkbox", { name: wifiTick })).not.toBeChecked();
+  expect(within(card).getByText(wifiWarning)).toHaveClass("warn");
+  expect(within(card).getByText(cableOut)).toHaveClass("warn");
+  expect(within(card).queryByText(renumberWarning)).not.toBeInTheDocument();
+  expect(within(card).getByText("What Amberwall will send to your router")).toBeInTheDocument();
+  expect(within(card).getByText("# script")).toBeInTheDocument();
+});
+
+// The same set-up, whose review expired between the refusal and the read: the
+// step stays on the confirm card, which offers Check it again as a press
+// would have, and the Wi-Fi sentence goes.
+test("a confirm refused for the Wi-Fi tick, read after the review expired, offers Check it again", async () => {
+  const reviewed = { id: 7, active: true, state: "reviewed", step: "render", facts: wiredFacts, intent: intentYaml,
+    messages: [], needsPassword: false };
+  const configured = { id: 7, active: true, state: "configured", step: "preflight", facts: wiredFacts,
+    intent: intentYaml, messages: [], needsPassword: false };
+  let expired = false;
+  mockTakeover(reviewed, {
+    onGet: (u) => (u.endsWith("/takeover") && expired ? configured : undefined),
+    onPost: (u) => {
+      if (u.endsWith("/takeover/confirm")) {
+        expired = true;
+        return new Response(JSON.stringify({
+          error: "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.",
+          code: "wifi-not-acknowledged",
+        }), { status: 409 });
+      }
+      return {};
+    },
+  });
+  show();
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  const said = await within(card).findByRole("alert");
+  expect(said).toHaveTextContent("This review has expired. Check it again.");
+  expect(within(card).getByRole("button", { name: "Check it again" })).toBeInTheDocument();
+  expect(within(card).queryByLabelText('Type "take over" to confirm')).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Your network" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Tick the box/)).not.toBeInTheDocument();
+});
+
+// The same set-up, which another window has started from this step: the
+// wizard follows it to the running step, and the Wi-Fi sentence goes.
+test("a confirm refused for the Wi-Fi tick, read after the set-up started from another window, follows it", async () => {
+  const reviewed = { id: 7, active: true, state: "reviewed", step: "render", facts: wiredFacts, intent: intentYaml,
+    messages: [], needsPassword: false };
+  const running = { id: 7, active: true, state: "running", step: "reset", facts: wiredFacts, intent: intentYaml,
+    messages: [], needsPassword: false };
+  let started = false;
+  mockTakeover(reviewed, {
+    onGet: (u) => (u.endsWith("/takeover") && started ? running : undefined),
+    onPost: (u) => {
+      if (u.endsWith("/takeover/confirm")) {
+        started = true;
+        return new Response(JSON.stringify({
+          error: "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.",
+          code: "wifi-not-acknowledged",
+        }), { status: 409 });
+      }
+      return {};
+    },
+  });
+  show();
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  expect(await screen.findByRole("heading", { name: "Setting up your router" })).toBeInTheDocument();
+  expect(screen.queryByText(/Tick the box/)).not.toBeInTheDocument();
+});
+
 // A review nobody confirmed in half an hour has expired (launch-safety spec
 // T3): Confirm answers 409 review-expired. The confirm step says the server's
 // sentence where the phrase was, with the focus, and offers Check it again,

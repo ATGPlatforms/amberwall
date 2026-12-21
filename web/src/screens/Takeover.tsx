@@ -79,6 +79,15 @@ const SHARE_CONFIRM =
   "This shows this Wi-Fi network's password on screen as a code anyone nearby could photograph, " +
   "and records that you did. Continue?";
 
+// PAGE_OUT_OF_DATE and REVIEW_EXPIRED are the server's own jobChangedMessage
+// and reviewExpiredMessage in internal/api/takeover.go, word for word, said
+// here because the wizard finds these states itself after the Wi-Fi refusal
+// rather than in a refusal's body (G2); the two copies change together.
+const PAGE_OUT_OF_DATE =
+  "Nothing was done, because this page was out of date: its set-up has been closed, or a new one has started, " +
+  "perhaps in another window.";
+const REVIEW_EXPIRED = "This review has expired. Check it again.";
+
 // StepHeading is the focus hand-off between phases: the wizard moves between
 // steps by unmounting one screen and mounting the next — the exact shape that
 // dropped focus to <body> on VPN (Task 10) and on Maintain's force-apply
@@ -1159,6 +1168,43 @@ export function Takeover() {
       () => {},
     );
 
+  // followWifiRefusal reads the status once after Confirm refused the Wi-Fi
+  // tick (G2) and goes by what it finds. A different set-up, or none, means
+  // the page was out of date: everything held for the old one goes, as
+  // followCurrentSetUp does it, without reading twice (C13). The same review
+  // step takes the read's newer warnings, which are computed the same way as
+  // Review's. A review that expired meanwhile is back at "configured" on the
+  // server: the step stays where it is and offers Check it again. Any other
+  // state follows the set-up. A failed read does nothing more: the row holds
+  // the Wi-Fi fact, so the next press is refused again and reads again.
+  const followWifiRefusal = async () => {
+    let fresh: TakeoverStatus;
+    try {
+      fresh = await api.takeover();
+    } catch {
+      return;
+    }
+    if ((fresh.id ?? 0) !== (status?.id ?? 0)) {
+      resetToSignIn();
+      setErr(PAGE_OUT_OF_DATE);
+      setStatus(fresh);
+      return;
+    }
+    if (fresh.state === "reviewed") {
+      setStatus(fresh);
+      setReview((r) => (r ? { ...r, warnings: (fresh.warnings ?? []).map((w) => w.message) } : r));
+      return;
+    }
+    if (fresh.state === "configured") {
+      setStatus((s) => (s && s.needsPassword !== fresh.needsPassword ? { ...s, needsPassword: fresh.needsPassword } : s));
+      setErr("");
+      setExpired(REVIEW_EXPIRED);
+      return;
+    }
+    setErr("");
+    setStatus(fresh);
+  };
+
   const submitNetwork = async () => {
     setErr("");
     setPlaced({});
@@ -1260,10 +1306,11 @@ export function Takeover() {
       else setErr(errMsg(ex), technicalDetail(ex));
       // Confirm's own look at the router found the computer on its Wi-Fi
       // after the review (G2): the row now holds that look's facts, so read
-      // the whole status to show the box and the warning, not only
-      // needsPassword.
+      // the status and go by what it finds: a newer set-up lets go of the old
+      // one and says why; the same one shows the box and the warning with the
+      // read's newer warnings, or Check it again if its review expired.
       if (ex instanceof ApiError && ex.status === 409 && ex.code === "wifi-not-acknowledged")
-        await api.takeover().then(setStatus, () => {});
+        await followWifiRefusal();
       else await refreshNeedsPassword();
     } finally {
       setPw("");
