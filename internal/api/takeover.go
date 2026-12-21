@@ -425,8 +425,9 @@ func (s *Server) handleTakeoverRecover(w http.ResponseWriter, r *http.Request) {
 //
 // ?job=N names the set-up the page shows, the id GET /takeover gave it
 // (the review of #17, A3); without it the latest set-up's copy is served. A
-// job that is present but not a whole number above 0 answers 404, as an
-// unknown which does, before the job is consulted.
+// job that is present, even empty, and is not a whole number above 0 answers
+// 404, as an unknown which does, before the job is consulted (the review of
+// #18, B3).
 func (s *Server) handleTakeoverSnapshot(w http.ResponseWriter, r *http.Request) {
 	which := r.PathValue("which")
 	if which != "export" && which != "backup" {
@@ -434,8 +435,8 @@ func (s *Server) handleTakeoverSnapshot(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var jobID int64
-	if raw := r.URL.Query().Get("job"); raw != "" {
-		id, err := strconv.ParseInt(raw, 10, 64)
+	if r.URL.Query().Has("job") {
+		id, err := strconv.ParseInt(r.URL.Query().Get("job"), 10, 64)
 		if err != nil || id <= 0 {
 			writeErr(w, http.StatusNotFound, "there is no such copy")
 			return

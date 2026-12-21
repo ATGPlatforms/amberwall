@@ -521,8 +521,9 @@ func TestCloseTakeoverRefusedIsNotAudited(t *testing.T) {
 // TestTheTakeoverRoutesPassTheSetUpOnScreen is the review of #17, A2 and A3:
 // Close and Recover carry the id of the set-up the page shows in their body,
 // and the snapshot download in ?job=. A missing id is 0, which names no
-// set-up, and a snapshot ?job= that is not a whole number above 0 answers 404
-// before the job is consulted.
+// set-up, and a snapshot ?job= that is present — even empty — and is not a
+// whole number above 0 answers 404 before the job is consulted (the review of
+// #18, B3).
 func TestTheTakeoverRoutesPassTheSetUpOnScreen(t *testing.T) {
 	tk := &fakeTakeover{exportText: "/system identity"}
 	ts, c, _ := testServerWithTakeover(t, tk)
@@ -563,7 +564,7 @@ func TestTheTakeoverRoutesPassTheSetUpOnScreen(t *testing.T) {
 		t.Errorf("snapshot without job got job id %d, want 0", tk.jobID)
 	}
 
-	for _, job := range []string{"0", "-1", "abc"} {
+	for _, job := range []string{"", "0", "-1", "abc"} {
 		tk.which = ""
 		resp, out := doJSON(t, c, "GET", ts.URL+"/api/v1/takeover/snapshot/export?reveal=1&job="+job, "")
 		if resp.StatusCode != http.StatusNotFound || out["error"] != "there is no such copy" {
