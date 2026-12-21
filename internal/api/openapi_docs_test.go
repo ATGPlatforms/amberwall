@@ -113,6 +113,7 @@ func TestOpenAPIDocumentsTheTakeoverChanges(t *testing.T) {
 		}, nil},
 		{"confirm gates the same way", "/api/v1/takeover/confirm", "post", "409", []string{
 			"review-expired", "wifi-not-acknowledged", "untested-not-accepted",
+			"including when Confirm looks at the router again",
 			"has not been tested on", "looked at before it was updated", "facts-out-of-date",
 			"or the request cannot be served in the state things are in",
 		}, []string{"routeros-too-old"}},

@@ -155,7 +155,11 @@ func DefaultRESTFingerprint(ctx context.Context, host string) (string, error) {
 // household will reconnect the computer running Amberwall to the new Wi-Fi
 // themselves. A job whose computer is on the router's Wi-Fi, as Review last
 // read it, is refused without it with ErrWifiNotAcknowledged, before anything
-// is armed, held or sent. A wired job ignores it.
+// is armed, held or sent. When Confirm's own look finds the computer on the
+// router's Wi-Fi, the same refusal comes after that look and before anything
+// is held or sent; the look's facts reach the row first, with the review's
+// UpdatedAt kept, so the wizard can show the box and the review still expires
+// on time (G2). A wired job ignores it.
 //
 // A review older than ReviewExpiry is refused with ErrReviewExpired
 // (launch-safety spec T3), straight after the state check and before the tick
@@ -217,6 +221,16 @@ func (j *Job) Confirm(ctx context.Context, user, phrase, password string, wifiAc
 	}
 	if err := j.recheckUpstream(ctx, &job); err != nil {
 		return err
+	}
+	// The tick again, now the look has read what the router holds (G2): a
+	// computer that moved onto the router's Wi-Fi since Review is refused the
+	// same way, with the look's facts on the row and the review's UpdatedAt
+	// kept so the wizard shows the box and the review still expires on time.
+	if pf, ok := preflightOf(&job); ok && pf.Host.OnWifi && !wifiAcknowledged {
+		if _, err := j.cfg.Store.Takeover.Put(ctx, job); err != nil {
+			return err
+		}
+		return ErrWifiNotAcknowledged
 	}
 	release, err := j.cfg.Manager.HoldApply("setting the router up from scratch")
 	if err != nil {

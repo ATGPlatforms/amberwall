@@ -71,7 +71,9 @@ func boardOf(st takeover.Status) string {
 // wifiNotAcknowledgedMessage is the confirm route's 409 for a computer on the
 // router's Wi-Fi when the confirm step's box was not ticked (launch-safety spec
 // T7). The web keeps Confirm disabled until it is, so this is for other
-// clients.
+// clients; the wizard meets this 409 when Confirm's own look finds the computer
+// on the Wi-Fi after the review, and reads the status again to show the box
+// (G2).
 const wifiNotAcknowledgedMessage = "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi."
 
 // reviewExpiredMessage is the confirm route's 409 for a review nobody confirmed

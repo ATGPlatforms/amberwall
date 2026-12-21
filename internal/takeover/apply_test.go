@@ -1254,6 +1254,79 @@ func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
 	}
 }
 
+// TestAConfirmWhoseLookFindsTheComputerOnTheWifiAsksForTheTick is G2: Review
+// read a wired computer, and Confirm's own look finds it on the router's
+// Wi-Fi. The refusal comes after that look, with what the look read already
+// on the row and the review's UpdatedAt kept, so the wizard can show the box
+// and the review still expires on time. A second press with the tick starts
+// the set-up.
+func TestAConfirmWhoseLookFindsTheComputerOnTheWifiAsksForTheTick(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down, reset atomic.Bool
+	j, srv, _, _ := otherRouterAtSignIn(t, ax3Fake(), &down)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatalf("Review = %v, want the review to pass", err)
+	}
+	reviewedAt := mustActive(t, j).UpdatedAt
+	j.cfg.Now = func() time.Time { return reviewedAt.Add(10 * time.Minute) }
+	inner := srv.Exec
+	srv.Exec = func(cmd string) (string, int) {
+		switch {
+		case strings.HasPrefix(cmd, wifiClientCommand):
+			return "0 interface=wifi1 ssid=Attic mac-address=02:AA:00:00:00:10 uptime=5m signal=-60\r\n\r\n", 0
+		case cmd == bridgeHostCommand+routeros.Quote("02:AA:00:00:00:10"):
+			return "0 D  mac-address=02:AA:00:00:00:10 interface=wifi1 bridge=bridge on-interface=wifi1\n", 0
+		case strings.Contains(cmd, "reset-configuration"):
+			reset.Store(true)
+			down.Store(true)
+			return "", 0
+		}
+		return inner(cmd)
+	}
+	err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+	if !errors.Is(err, ErrWifiNotAcknowledged) {
+		if err == nil {
+			waitForState(t, j, StateFailed, 10*time.Second)
+		}
+		t.Fatalf("Confirm = %v, want ErrWifiNotAcknowledged", err)
+	}
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.State != StateReviewed {
+		t.Errorf("state after the refusal = %s, want reviewed", st.State)
+	}
+	want := hostSeen{Side: "lan", Subnet: "192.168.88.0/24", RouterAddress: "192.168.88.1",
+		MAC: "02:AA:00:00:00:10", OnWifi: true, SSID: "Attic"}
+	if host := hostOf(t, st); host != want {
+		t.Errorf("host after the refusal = %+v, want %+v", host, want)
+	}
+	if warnings := factWarningsOf(t, st); !slices.Contains(warnings, privateWifiWarningOn("Attic")) {
+		t.Errorf("warnings = %q, want %q", warnings, privateWifiWarningOn("Attic"))
+	}
+	if after := mustActive(t, j); !after.UpdatedAt.Equal(reviewedAt) {
+		t.Errorf("UpdatedAt after the refusal = %v, want the review's %v", after.UpdatedAt, reviewedAt)
+	}
+	if reset.Load() {
+		t.Error("the reset went out for a Confirm refused for the Wi-Fi tick")
+	}
+	if j.cfg.Manager.ApplyState().Running {
+		t.Error("a refused Confirm must not leave the apply lock held")
+	}
+	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", true); err != nil {
+		t.Fatalf("Confirm with the tick = %v, want the set-up to start", err)
+	}
+	waitForState(t, j, StateFailed, 10*time.Second)
+	if !reset.Load() {
+		t.Error("the reset never went out after the tick")
+	}
+	if !down.Load() {
+		t.Error("the router should have stayed down")
+	}
+}
+
 // TestAClashThatCutsTheRouterOffSaysToUnplugItsInternetCable is P7's ending:
 // the router had no internet address at sign-in, another router on the cable
 // uses the main network's range, and the reset leaves the router unreachable.
