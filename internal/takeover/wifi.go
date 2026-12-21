@@ -73,15 +73,16 @@ func withWifiWarning(warnings []string, host HostSide) []string {
 // carries on with the old facts, and Confirm stops before the reset (C7).
 //
 // The bridge host table read is the one read readHostSide carries on past
-// (B2): when only it fails, the host reads as it would without a port, and
-// Host, Links and Warnings are written as after a whole look, with the error
-// still returned. Review carries on with what it read, and Confirm still
-// stops before the reset (C7).
+// (B2): when only it fails, the host reads as it would without a port — with
+// the side unknown on the internet-on-a-bridge path — and Host, Links and
+// Warnings are written as after a whole look, with the error still returned.
+// Review carries on with what it read, and Confirm still stops before the
+// reset (C7).
 //
 // Every look ends by writing the job's facts with HostReadFailed set when
 // the look returns an error and cleared when it returns nil, so Confirm
-// knows to look again after a look that failed without keeping fresh facts
-// (G1).
+// knows to look again after any look that failed (G1); the port-only failure
+// keeps fresh facts and is marked too.
 func rereadHost(ctx context.Context, s *routeros.SSH, job *store.TakeoverJob) error {
 	pf, ok := preflightOf(job)
 	if !ok {

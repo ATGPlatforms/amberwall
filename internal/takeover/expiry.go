@@ -30,10 +30,11 @@ var reviewTimer = time.AfterFunc
 
 // reviewExpired reports whether job is a reviewed job whose review is
 // ReviewExpiry old, counted from the UpdatedAt it was written with when it
-// became reviewed. Nothing else writes a reviewed row: an edit stands the job
-// down to configured, and so does a review that fails; G2's refusal writes a
-// reviewed row too, keeping UpdatedAt, so the half hour still counts from the
-// review.
+// became reviewed. Review makes the row reviewed and stamps UpdatedAt; G2's
+// refusal writes the reviewed row again with UpdatedAt kept, so the half hour
+// still counts from the review and expireIfStill's same-second check still
+// matches. An edit stands the job down to configured, and so does a review
+// that fails.
 func (j *Job) reviewExpired(job store.TakeoverJob) bool {
 	return State(job.State) == StateReviewed && j.cfg.Now().Sub(job.UpdatedAt) >= ReviewExpiry
 }
