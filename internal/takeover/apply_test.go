@@ -1057,6 +1057,220 @@ func TestConfirmWithAKnownUpstreamReadsTheRouterNoFurther(t *testing.T) {
 	}
 }
 
+// TestAConfirmAfterAReviewThatCouldNotLookLooksAgain is G1: when Review's
+// look at Amberwall's computer failed in any read, the facts say so, and
+// Confirm looks again before the reset even when sign-in knew the upstream.
+// A review that kept what it had, or what it read without the port (B2),
+// then cannot confirm settings the fresh look refuses.
+func TestAConfirmAfterAReviewThatCouldNotLookLooksAgain(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name      string
+		failed    func(cmd string) bool
+		atStart   bool
+		addresses string
+		want      intent.Problem
+	}{
+		{
+			name:    "the port read failed at sign-in and at the review",
+			failed:  func(cmd string) bool { return cmd == bridgeHostCommand+routeros.Quote("AA:BB:CC:DD:EE:30") },
+			atStart: true,
+			want:    amberwallsPort("ether3"),
+		},
+		{
+			name:   "the address read failed at the review",
+			failed: func(cmd string) bool { return cmd == addressCommand },
+			addresses: "0 address=192.168.88.1/24 network=192.168.88.0 interface=bridge1 actual-interface=bridge1 vrf=main\r\n" +
+				"1 D address=192.168.88.57/24 network=192.168.88.0 interface=ether1 actual-interface=ether1 vrf=main\r\n\r\n",
+			want: intent.Problem{Path: "networks[main].subnet",
+				Rule:    "network-overlaps-upstream",
+				Message: "Your other router already uses 192.168.88.0/24, so this router's networks can't use it too. Choose a different range."},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+			var down, reset, failing atomic.Bool
+			var addresses atomic.Value
+			srv, _ := rereadConsole(t)
+			inner := srv.Exec
+			srv.Exec = func(cmd string) (string, int) {
+				if failing.Load() && tc.failed(cmd) {
+					return "", 1
+				}
+				if cmd == addressCommand {
+					if a := addresses.Load(); a != nil {
+						return a.(string), 0
+					}
+				}
+				if strings.Contains(cmd, "reset-configuration") {
+					reset.Store(true)
+					down.Store(true)
+					return "", 0
+				}
+				return inner(cmd)
+			}
+			j, _ := testJobWith(t, ax3Fake(), srv, func(c *Config) {
+				hostAt("192.168.88.30")(c)
+				dial := c.DialSSH
+				c.DialSSH = func(ctx context.Context, sc routeros.SSHConfig) (*routeros.SSH, error) {
+					if down.Load() {
+						return nil, errors.New("dial tcp: connect: no route to host")
+					}
+					return dial(ctx, sc)
+				}
+				c.RESTFingerprint = func(context.Context, string) (string, error) {
+					if down.Load() {
+						return "", errors.New("dial tcp: connect: no route to host")
+					}
+					return testRESTFingerprint, nil
+				}
+			})
+			if tc.atStart {
+				failing.Store(true)
+			}
+			started := startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+			if tc.atStart {
+				if host := hostOf(t, started); host.Side != "lan" ||
+					host.UpstreamSubnet != "198.51.100.0/24" || host.Port != "" {
+					t.Fatalf("host at Start = %+v, want side lan, upstream 198.51.100.0/24 and no port", host)
+				}
+				if err := moveInternetTo(t, j, "ether3"); err != nil {
+					t.Fatalf("moveInternetTo(ether3) = %v, want it saved with no port known", err)
+				}
+			} else {
+				putEdited(t, j, started, mainOn("192.168.88.0/24", "192.168.88.1", "192.168.88.100", "192.168.88.254"))
+				failing.Store(true)
+			}
+			if _, err := j.Review(ctx, "ajay", ""); err != nil {
+				t.Fatal(err)
+			}
+			failing.Store(false)
+			if tc.addresses != "" {
+				addresses.Store(tc.addresses)
+			}
+			err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+			if err == nil {
+				waitForState(t, j, StateFailed, 10*time.Second)
+				t.Fatal("Confirm = nil, want the settings refused")
+			}
+			refusedWith(t, "Confirm", err, tc.want)
+			st, err := j.Status(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.State != StateConfigured {
+				t.Errorf("state after Confirm = %s, want configured", st.State)
+			}
+			if reset.Load() {
+				t.Error("the reset went out")
+			}
+		})
+	}
+}
+
+// TestAWholeLookClearsTheMarkSoConfirmReadsNoFurther is G1's other half: a
+// failed look at Review marks the facts, so Confirm looks again even when
+// sign-in already knew the upstream. A Confirm whose own look fails leaves
+// the job reviewed; when the read answers and a whole Review clears the mark,
+// Confirm reads nothing further before the reset.
+func TestAWholeLookClearsTheMarkSoConfirmReadsNoFurther(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down, failAddress atomic.Bool
+	srv, facts, _ := hostSideConsole(t, hostReads{addresses: bridgeLeaseAddresses,
+		arp: hostARPRow("192.168.1.197", "02:AA:00:00:00:10", "bridge")})
+	bridgeLeaseInternet(facts)
+	facts.setPrint(bridgeHostCommand+routeros.Quote("02:AA:00:00:00:10"),
+		"0 D  mac-address=02:AA:00:00:00:10 interface=ether2 bridge=bridge on-interface=ether2\n")
+	j, _ := testJobWith(t, ax3Fake(), srv, func(c *Config) {
+		hostAt("192.168.1.197")(c)
+		dial := c.DialSSH
+		c.DialSSH = func(ctx context.Context, sc routeros.SSHConfig) (*routeros.SSH, error) {
+			if down.Load() {
+				return nil, errors.New("dial tcp: connect: no route to host")
+			}
+			return dial(ctx, sc)
+		}
+		c.RESTFingerprint = func(context.Context, string) (string, error) {
+			if down.Load() {
+				return "", errors.New("dial tcp: connect: no route to host")
+			}
+			return testRESTFingerprint, nil
+		}
+	})
+	started := startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+	if host := hostOf(t, started); host.UpstreamSubnet != "192.168.1.0/24" {
+		t.Fatalf("host at Start = %+v, want the upstream 192.168.1.0/24", host)
+	}
+	inner := srv.Exec
+	srv.Exec = func(cmd string) (string, int) {
+		if failAddress.Load() && cmd == addressCommand {
+			return "", 1
+		}
+		return inner(cmd)
+	}
+	// Review's look fails: the mark is set while the facts stay as they were.
+	failAddress.Store(true)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatalf("Review = %v, want the review to pass with the failed look recorded", err)
+	}
+	// Confirm's own look fails the same way: it stops and the job stays reviewed.
+	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false); err == nil {
+		t.Fatal("Confirm = nil, want the failed look's error")
+	}
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.State != StateReviewed {
+		t.Errorf("state after the failed Confirm look = %s, want reviewed", st.State)
+	}
+	// The read answers again, and a whole Review clears the mark.
+	failAddress.Store(false)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatalf("Review with the read answering = %v, want it to pass", err)
+	}
+	var mu sync.Mutex
+	var recorded []string
+	recording := true
+	outer := srv.Exec
+	srv.Exec = func(cmd string) (string, int) {
+		mu.Lock()
+		if recording {
+			recorded = append(recorded, cmd)
+			if strings.Contains(cmd, "reset-configuration") {
+				recording = false
+			}
+		}
+		mu.Unlock()
+		if strings.Contains(cmd, "reset-configuration") {
+			down.Store(true)
+			return "", 0
+		}
+		return outer(cmd)
+	}
+	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false); err != nil {
+		t.Fatal(err)
+	}
+	waitForState(t, j, StateFailed, 10*time.Second)
+	mu.Lock()
+	cmds := append([]string(nil), recorded...)
+	mu.Unlock()
+	sawReset := false
+	for _, cmd := range cmds {
+		if strings.Contains(cmd, "reset-configuration") {
+			sawReset = true
+			continue
+		}
+		if strings.HasPrefix(cmd, "/ip/address ") {
+			t.Errorf("Confirm read the router's addresses after a whole Review cleared the mark: %q", cmd)
+		}
+	}
+	if !sawReset {
+		t.Fatal("the reset never went out, so there was no window to read")
+	}
+}
+
 // TestAConfirmThatCannotReachTheRouterChangesNothing is P7's dial: Confirm's
 // look at the internet side is a dial, and a router that cannot be reached
 // leaves the job reviewed with nothing sent to the router.
@@ -1095,13 +1309,14 @@ func TestAConfirmThatCannotReachTheRouterChangesNothing(t *testing.T) {
 func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
-		name   string
-		failed func(cmd string) bool
+		name       string
+		failed     func(cmd string) bool
+		portUnread bool
 	}{
-		{"the interface read fails", func(cmd string) bool { return cmd == interfacePrintCmd }},
-		{"the address read fails", func(cmd string) bool { return cmd == addressCommand }},
-		{"the neighbour read fails", func(cmd string) bool { return strings.HasPrefix(cmd, arpCommand) }},
-		{"the bridge port read fails", func(cmd string) bool { return strings.HasPrefix(cmd, bridgeHostCommand) }},
+		{"the interface read fails", func(cmd string) bool { return cmd == interfacePrintCmd }, false},
+		{"the address read fails", func(cmd string) bool { return cmd == addressCommand }, false},
+		{"the neighbour read fails", func(cmd string) bool { return strings.HasPrefix(cmd, arpCommand) }, false},
+		{"the bridge port read fails", func(cmd string) bool { return strings.HasPrefix(cmd, bridgeHostCommand) }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
@@ -1122,6 +1337,15 @@ func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
 			if err == nil || errors.Is(err, ErrInvalidIntent) {
 				t.Fatalf("Confirm = %v, want the failed read rather than a refusal", err)
 			}
+			if tc.portUnread {
+				if !errors.Is(err, errPortUnread) {
+					t.Errorf("Confirm = %v, want it wrapped around errPortUnread", err)
+				}
+				var exit *routeros.ExitStatusError
+				if !errors.As(err, &exit) {
+					t.Errorf("Confirm = %v, want the router's exit status error preserved", err)
+				}
+			}
 			st, err := j.Status(ctx)
 			if err != nil {
 				t.Fatal(err)
@@ -1140,6 +1364,79 @@ func TestAConfirmWhoseSecondLookFailsChangesNothing(t *testing.T) {
 				Rule:    "network-overlaps-upstream",
 				Message: "Your other router already uses 192.168.88.0/24, so this router's networks can't use it too. Choose a different range."})
 		})
+	}
+}
+
+// TestAConfirmWhoseLookFindsTheComputerOnTheWifiAsksForTheTick is G2: Review
+// read a wired computer, and Confirm's own look finds it on the router's
+// Wi-Fi. The refusal comes after that look, with what the look read already
+// on the row and the review's UpdatedAt kept, so the wizard can show the box
+// and the review still expires on time. A second press with the tick starts
+// the set-up.
+func TestAConfirmWhoseLookFindsTheComputerOnTheWifiAsksForTheTick(t *testing.T) {
+	ctx := context.Background()
+	shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+	var down, reset atomic.Bool
+	j, srv, _, _ := otherRouterAtSignIn(t, ax3Fake(), &down)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatalf("Review = %v, want the review to pass", err)
+	}
+	reviewedAt := mustActive(t, j).UpdatedAt
+	j.cfg.Now = func() time.Time { return reviewedAt.Add(10 * time.Minute) }
+	inner := srv.Exec
+	srv.Exec = func(cmd string) (string, int) {
+		switch {
+		case strings.HasPrefix(cmd, wifiClientCommand):
+			return "0 interface=wifi1 ssid=Attic mac-address=02:AA:00:00:00:10 uptime=5m signal=-60\r\n\r\n", 0
+		case cmd == bridgeHostCommand+routeros.Quote("02:AA:00:00:00:10"):
+			return "0 D  mac-address=02:AA:00:00:00:10 interface=wifi1 bridge=bridge on-interface=wifi1\n", 0
+		case strings.Contains(cmd, "reset-configuration"):
+			reset.Store(true)
+			down.Store(true)
+			return "", 0
+		}
+		return inner(cmd)
+	}
+	err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+	if !errors.Is(err, ErrWifiNotAcknowledged) {
+		if err == nil {
+			waitForState(t, j, StateFailed, 10*time.Second)
+		}
+		t.Fatalf("Confirm = %v, want ErrWifiNotAcknowledged", err)
+	}
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.State != StateReviewed {
+		t.Errorf("state after the refusal = %s, want reviewed", st.State)
+	}
+	want := hostSeen{Side: "lan", Subnet: "192.168.88.0/24", RouterAddress: "192.168.88.1",
+		MAC: "02:AA:00:00:00:10", OnWifi: true, SSID: "Attic"}
+	if host := hostOf(t, st); host != want {
+		t.Errorf("host after the refusal = %+v, want %+v", host, want)
+	}
+	if warnings := factWarningsOf(t, st); !slices.Contains(warnings, privateWifiWarningOn("Attic")) {
+		t.Errorf("warnings = %q, want %q", warnings, privateWifiWarningOn("Attic"))
+	}
+	if after := mustActive(t, j); !after.UpdatedAt.Equal(reviewedAt) {
+		t.Errorf("UpdatedAt after the refusal = %v, want the review's %v", after.UpdatedAt, reviewedAt)
+	}
+	if reset.Load() {
+		t.Error("the reset went out for a Confirm refused for the Wi-Fi tick")
+	}
+	if j.cfg.Manager.ApplyState().Running {
+		t.Error("a refused Confirm must not leave the apply lock held")
+	}
+	if err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", true); err != nil {
+		t.Fatalf("Confirm with the tick = %v, want the set-up to start", err)
+	}
+	waitForState(t, j, StateFailed, 10*time.Second)
+	if !reset.Load() {
+		t.Error("the reset never went out after the tick")
+	}
+	if !down.Load() {
+		t.Error("the router should have stayed down")
 	}
 }
 

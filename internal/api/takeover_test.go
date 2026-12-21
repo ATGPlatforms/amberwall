@@ -521,8 +521,9 @@ func TestCloseTakeoverRefusedIsNotAudited(t *testing.T) {
 // TestTheTakeoverRoutesPassTheSetUpOnScreen is the review of #17, A2 and A3:
 // Close and Recover carry the id of the set-up the page shows in their body,
 // and the snapshot download in ?job=. A missing id is 0, which names no
-// set-up, and a snapshot ?job= that is not a whole number above 0 answers 404
-// before the job is consulted.
+// set-up, and a snapshot ?job= that is present — even empty — and is not a
+// whole number above 0 answers 404 before the job is consulted (the review of
+// #18, B3).
 func TestTheTakeoverRoutesPassTheSetUpOnScreen(t *testing.T) {
 	tk := &fakeTakeover{exportText: "/system identity"}
 	ts, c, _ := testServerWithTakeover(t, tk)
@@ -563,14 +564,15 @@ func TestTheTakeoverRoutesPassTheSetUpOnScreen(t *testing.T) {
 		t.Errorf("snapshot without job got job id %d, want 0", tk.jobID)
 	}
 
-	for _, job := range []string{"0", "-1", "abc"} {
+	for _, query := range []string{"reveal=1&job=", "reveal=1&job=0", "reveal=1&job=-1", "reveal=1&job=abc",
+		"reveal=1&job=%ZZ", "reveal=1&job", "reveal=1&%ZZ=7"} {
 		tk.which = ""
-		resp, out := doJSON(t, c, "GET", ts.URL+"/api/v1/takeover/snapshot/export?reveal=1&job="+job, "")
+		resp, out := doJSON(t, c, "GET", ts.URL+"/api/v1/takeover/snapshot/export?"+query, "")
 		if resp.StatusCode != http.StatusNotFound || out["error"] != "there is no such copy" {
-			t.Errorf("snapshot with job=%s = %d %v, want 404 there is no such copy", job, resp.StatusCode, out)
+			t.Errorf("snapshot with ?%s = %d %v, want 404 there is no such copy", query, resp.StatusCode, out)
 		}
 		if tk.which != "" {
-			t.Errorf("snapshot with job=%s called Snapshot with which=%q, want it not called", job, tk.which)
+			t.Errorf("snapshot with ?%s called Snapshot with which=%q, want it not called", query, tk.which)
 		}
 	}
 }

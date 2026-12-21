@@ -113,6 +113,7 @@ func TestOpenAPIDocumentsTheTakeoverChanges(t *testing.T) {
 		}, nil},
 		{"confirm gates the same way", "/api/v1/takeover/confirm", "post", "409", []string{
 			"review-expired", "wifi-not-acknowledged", "untested-not-accepted",
+			"including when Confirm looks at the router again",
 			"has not been tested on", "looked at before it was updated", "facts-out-of-date",
 			"or the request cannot be served in the state things are in",
 		}, []string{"routeros-too-old"}},
@@ -143,6 +144,7 @@ func TestOpenAPIDocumentsTheTakeoverChanges(t *testing.T) {
 		{"the snapshot's missing copy", "/api/v1/takeover/snapshot/{which}", "get", "404", []string{
 			"There is no set-up, no copy was kept, or which is neither export nor backup.",
 			"job is not a whole number above 0",
+			"the query can't be read",
 		}, nil},
 		{"the snapshot names its set-up", "/api/v1/takeover/snapshot/{which}", "get", "409", []string{
 			"?job=", "job-changed",

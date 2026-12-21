@@ -244,8 +244,9 @@ var (
 	ErrNoBackup = errors.New("takeover: there is no copy to put back — nothing had been saved when this stopped")
 	// ErrWifiNotAcknowledged refuses Confirm for a job whose computer is on
 	// the router's Wi-Fi when the confirm step's box was not ticked
-	// (launch-safety spec T7). Nothing has changed; the API answers 409 with
-	// its own sentence and the code wifi-not-acknowledged.
+	// (launch-safety spec T7). Nothing has changed on the router; the API
+	// answers 409 with its own sentence and the code wifi-not-acknowledged.
+	// After Confirm's own look, the row holds what that look read (G2).
 	ErrWifiNotAcknowledged = errors.New("takeover: the computer running Amberwall is on the router's Wi-Fi, and the box saying it will be reconnected was not ticked")
 	// ErrNoAdminPassword refuses Start for a router whose admin password is
 	// empty (Any MikroTik spec D3): such a router got past Start and no

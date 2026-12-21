@@ -3,6 +3,7 @@ package takeover
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strings"
 
@@ -67,31 +68,53 @@ func withWifiWarning(warnings []string, host HostSide) []string {
 // and gateway with them. The same list gives each port's link again (Links),
 // so what the review says about the cable follows a cable moved since the
 // preflight. A read that fails — the interface list, the addresses, the ARP
-// table, the bridge host table or the Wi-Fi clients — is logged and returns
-// the error, keeping the facts it had, Port, side and links included: Review
+// table or the Wi-Fi clients — is logged and returns the error, keeping the
+// Host, Links and Warnings it had, Port, side and links included: Review
 // carries on with the old facts, and Confirm stops before the reset (C7).
+//
+// The bridge host table read is the one read readHostSide carries on past
+// (B2): when only it fails, the host reads as it would without a port — with
+// the side unknown on the internet-on-a-bridge path — and Host, Links and
+// Warnings are written as after a whole look, with the error still returned.
+// Review carries on with what it read, and Confirm still stops before the
+// reset (C7).
+//
+// Every look ends by writing the job's facts with HostReadFailed set when
+// the look returns an error and cleared when it returns nil, so Confirm
+// knows to look again after any look that failed (G1); the port-only failure
+// keeps fresh facts and is marked too.
 func rereadHost(ctx context.Context, s *routeros.SSH, job *store.TakeoverJob) error {
 	pf, ok := preflightOf(job)
 	if !ok {
 		return nil
 	}
+	write := func() {
+		if b, merr := json.Marshal(pf); merr == nil {
+			job.Facts = b
+		}
+	}
 	facts, err := readInterfaces(ctx, s)
 	if err != nil {
 		slog.Warn("could not tell which side of the router Amberwall is on", "err", err)
+		pf.HostReadFailed = true
+		write()
 		return err
 	}
 	host, err := readHostSide(ctx, s, job.HostIP, pf.internetPath(facts), pf.Internet.Gateway, facts)
 	if err != nil {
 		slog.Warn("could not tell which side of the router Amberwall is on", "err", err)
-		return err
+		if !errors.Is(err, errPortUnread) {
+			pf.HostReadFailed = true
+			write()
+			return err
+		}
 	}
 	pf.Host = host
 	pf.Links = portLinks(facts)
 	pf.Warnings = withWifiWarning(pf.Warnings, host)
-	if facts, err := json.Marshal(pf); err == nil {
-		job.Facts = facts
-	}
-	return nil
+	pf.HostReadFailed = err != nil
+	write()
+	return err
 }
 
 // interfacePrintCmd is the read readInterfaces makes.

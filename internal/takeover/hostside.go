@@ -3,6 +3,7 @@ package takeover
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 
@@ -52,6 +53,10 @@ const (
 	bridgeHostCommand = "/interface/bridge/host print terse where mac-address="
 )
 
+// errPortUnread is what readHostSide wraps a failed bridge host table read in,
+// the only read it carries on past (B2).
+var errPortUnread = errors.New("takeover: could not read which port the computer running Amberwall is on")
+
 // readHostSide asks the router, over the preflight's own session, which of
 // its networks holds Amberwall's computer at hostIP, what its MAC address
 // is, whether it is on the router's Wi-Fi, and which port it is plugged
@@ -89,13 +94,14 @@ const (
 //
 // An error leaves the side unknown, and the caller logs it and carries on: a
 // read that fails, an address that does not parse, or a router that lists no
-// addresses at all. A failed bridge host table read is carried on past with
-// the fields it would have without a port — the side unknown on the
-// internet-on-a-bridge path, no port on the computer's-port path, and the
-// Wi-Fi read still made — and returned with that HostSide and the first such
-// error. Start logs it and carries on with those facts, unchanged from what a
-// port it could not read has always left; Review's second look logs it and
-// keeps the facts it had; Confirm logs it and stops before the reset (C7).
+// addresses at all. A failed bridge host table read is carried on past and
+// returned with that HostSide and the first such error, wrapped around
+// errPortUnread. On the computer's-port path the side stays lan, no port is
+// kept and the Wi-Fi read is still made; on the internet-on-a-bridge path the
+// side is left unknown and the Wi-Fi read is not made. Start logs it and
+// carries on with those facts, as before; Review's second look logs it and
+// keeps what it read — without the port, and with the side unknown on the
+// bridge path (B2); Confirm logs it and stops before the reset (C7).
 func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet []string, gateway string, f *routeros.Facts) (HostSide, error) {
 	addr, err := netip.ParseAddr(hostIP)
 	if err != nil {
@@ -142,17 +148,17 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 	// The internet on a bridge (spec D2 ⚑): the address holding the
 	// computer is on a bridge in the path, and the side comes from the
 	// computer's bridge port — the internet port is wan, another is lan,
-	// a port the host table will not name leaves the side unknown. The
-	// computer's own port is kept only when the side comes out lan (spec
-	// D2: HostSide.Port is read for side lan): a computer beside the router
-	// on its internet side has no port of its own for the choice rules to
-	// keep.
+	// a port the host table will not name, or a host table read that fails,
+	// leaves the side unknown and the Wi-Fi read unmade. The computer's own
+	// port is kept only when the side comes out lan (spec D2: HostSide.Port
+	// is read for side lan): a computer beside the router on its internet
+	// side has no port of its own for the choice rules to keep.
 	if h.Side == sideWAN && h.Interface != "" {
 		if kind, _ := interfaceKind(f, h.Interface); kind == "bridge" && onPath[h.Interface] {
 			h.Side = ""
 			port, ok, err := bridgePortOf(ctx, s, h.MAC)
 			if err != nil && portErr == nil {
-				portErr = err
+				portErr = fmt.Errorf("%w: %w", errPortUnread, err)
 			}
 			if ok {
 				switch {
@@ -168,9 +174,9 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 	// The computer's own port (spec D2 ⚑): for a LAN-side computer with a
 	// MAC address, the port it is plugged into, from its address row's
 	// interface or the bridge host table. A computer on the router's Wi-Fi,
-	// or a read that fails, has none: a failed bridge host table read leaves
-	// the port unset, is returned with the side and the error, and the Wi-Fi
-	// read below is still made.
+	// or a read that fails, has none: on this path a failed bridge host table
+	// read leaves the side lan and the port unset, is returned with the side
+	// and the error, and the Wi-Fi read below is still made.
 	if h.Port == "" && h.Side == sideLAN && h.MAC != "" && h.Interface != "" {
 		kind, port := interfaceKind(f, h.Interface)
 		switch kind {
@@ -179,7 +185,7 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 		case "bridge":
 			p, ok, err := bridgePortOf(ctx, s, h.MAC)
 			if err != nil && portErr == nil {
-				portErr = err
+				portErr = fmt.Errorf("%w: %w", errPortUnread, err)
 			}
 			if ok {
 				h.Port = etherDefault(f, p)
