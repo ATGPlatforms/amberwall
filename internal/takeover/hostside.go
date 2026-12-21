@@ -3,6 +3,7 @@ package takeover
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 
@@ -52,6 +53,10 @@ const (
 	bridgeHostCommand = "/interface/bridge/host print terse where mac-address="
 )
 
+// errPortUnread is what readHostSide wraps a failed bridge host table read in,
+// the only read it carries on past (B2).
+var errPortUnread = errors.New("takeover: could not read which port the computer running Amberwall is on")
+
 // readHostSide asks the router, over the preflight's own session, which of
 // its networks holds Amberwall's computer at hostIP, what its MAC address
 // is, whether it is on the router's Wi-Fi, and which port it is plugged
@@ -93,9 +98,10 @@ const (
 // the fields it would have without a port — the side unknown on the
 // internet-on-a-bridge path, no port on the computer's-port path, and the
 // Wi-Fi read still made — and returned with that HostSide and the first such
-// error. Start logs it and carries on with those facts, unchanged from what a
-// port it could not read has always left; Review's second look logs it and
-// keeps the facts it had; Confirm logs it and stops before the reset (C7).
+// error, wrapped around errPortUnread. Start logs it and carries on with
+// those facts, as before; Review's second look logs it and keeps what it
+// read, without the port (B2); Confirm logs it and stops before the reset
+// (C7).
 func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet []string, gateway string, f *routeros.Facts) (HostSide, error) {
 	addr, err := netip.ParseAddr(hostIP)
 	if err != nil {
@@ -152,7 +158,7 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 			h.Side = ""
 			port, ok, err := bridgePortOf(ctx, s, h.MAC)
 			if err != nil && portErr == nil {
-				portErr = err
+				portErr = fmt.Errorf("%w: %w", errPortUnread, err)
 			}
 			if ok {
 				switch {
@@ -179,7 +185,7 @@ func readHostSide(ctx context.Context, s *routeros.SSH, hostIP string, internet 
 		case "bridge":
 			p, ok, err := bridgePortOf(ctx, s, h.MAC)
 			if err != nil && portErr == nil {
-				portErr = err
+				portErr = fmt.Errorf("%w: %w", errPortUnread, err)
 			}
 			if ok {
 				h.Port = etherDefault(f, p)

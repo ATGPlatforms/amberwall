@@ -852,6 +852,45 @@ func TestReviewKeepsThePreflightsReadWhenTheInterfaceReadFails(t *testing.T) {
 		moveInternetTo(t, j, "ether3"), amberwallsPort("ether3"))
 }
 
+// TestReviewKeepsWhatItReadWhenOnlyThePortReadFails is B2: when only the
+// bridge host table read fails, Review keeps the host, links and warnings the
+// look read, without the port, rather than the sign-in's facts.
+func TestReviewKeepsWhatItReadWhenOnlyThePortReadFails(t *testing.T) {
+	ctx := context.Background()
+	srv, facts := rereadConsole(t)
+	j, _ := testJobWith(t, takenOverFake(), srv, hostAt("192.168.88.30"))
+	startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+	// Since the sign-in, the upstream has moved and the computer is on the
+	// router's Wi-Fi.
+	srv.Exec = withHostReads(routerConsoleExecAs(srv, facts), hostReads{
+		addresses: "0 address=192.168.88.1/24 network=192.168.88.0 interface=bridge1 actual-interface=bridge1 vrf=main\r\n" +
+			"1 D address=203.0.113.15/24 network=203.0.113.0 interface=ether1 actual-interface=ether1 vrf=main\r\n\r\n",
+		arp:  "0 DC address=192.168.88.30 mac-address=AA:BB:CC:DD:EE:30 interface=bridge1 published=no status=reachable vrf=main\r\n\r\n",
+		wifi: "0 interface=wifi1 ssid=Attic mac-address=AA:BB:CC:DD:EE:30 uptime=5m signal=-60\r\n\r\n",
+	})
+	facts.failPrint(bridgeHostCommand + routeros.Quote("AA:BB:CC:DD:EE:30"))
+	logs := captureLog(t)
+	if _, err := j.Review(ctx, "ajay", ""); err != nil {
+		t.Fatal(err)
+	}
+	st, err := j.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := hostSeen{Side: "lan", Subnet: "192.168.88.0/24", RouterAddress: "192.168.88.1",
+		UpstreamSubnet: "203.0.113.0/24", MAC: "AA:BB:CC:DD:EE:30", OnWifi: true, SSID: "Attic"}
+	if host := hostOf(t, st); host != want {
+		t.Errorf("host after the review = %+v, want %+v", host, want)
+	}
+	if warnings := factWarningsOf(t, st); !slices.Contains(warnings, privateWifiWarningOn("Attic")) {
+		t.Errorf("warnings = %q, want %q", warnings, privateWifiWarningOn("Attic"))
+	}
+	if !strings.Contains(logs.String(),
+		`level=WARN msg="could not tell which side of the router Amberwall is on" err=`) {
+		t.Errorf("the failed port read was not logged: %q", logs.String())
+	}
+}
+
 // TestReviewKeepsASideTheBridgeDecided: the internet on a bridge and the
 // computer on another of its ports reads side lan at Start, and the review's
 // re-read — which can tell a bridge from a port again — leaves it lan.
