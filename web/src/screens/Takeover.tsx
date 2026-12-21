@@ -1259,7 +1259,13 @@ export function Takeover() {
       // so the step offers to check them again.
       if (ex instanceof ApiError && ex.status === 409 && ex.code === "review-expired") setExpired(errMsg(ex));
       else setErr(errMsg(ex), technicalDetail(ex));
-      await refreshNeedsPassword();
+      // Confirm's own look at the router found the computer on its Wi-Fi
+      // after the review (G2): the row now holds that look's facts, so read
+      // the whole status to show the box and the warning, not only
+      // needsPassword.
+      if (ex instanceof ApiError && ex.status === 409 && ex.code === "wifi-not-acknowledged")
+        await api.takeover().then(setStatus, () => {});
+      else await refreshNeedsPassword();
     } finally {
       setPw("");
       setBusy(false);

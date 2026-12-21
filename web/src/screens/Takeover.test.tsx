@@ -708,6 +708,60 @@ test.each([
     expect(JSON.parse(posted[0].slice(posted[0].indexOf(" ") + 1))).toEqual({ phrase: "take over", wifiAcknowledged: onWifi });
   });
 
+// Confirm's own look at the router found the computer on its Wi-Fi after a
+// wired review (G2): the server answers 409 wifi-not-acknowledged and the row
+// holds the look's facts. The confirm step reads the status again, shows the
+// Wi-Fi warning and the box, keeps the phrase and the sentence, and waits for
+// the tick before the next press; that press sends the tick.
+test("a confirm refused for the Wi-Fi tick shows the box and the warning, and keeps the phrase", async () => {
+  const posted: Record<string, unknown>[] = [];
+  let onWifi = false;
+  vi.stubGlobal("EventSource", FakeEventSource as unknown as typeof EventSource);
+  vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (init?.method && init.method !== "GET") {
+      if (u.endsWith("/takeover/confirm")) {
+        posted.push(JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>);
+        if (posted.length === 1) {
+          onWifi = true;
+          return new Response(JSON.stringify({
+            error: "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.",
+            code: "wifi-not-acknowledged",
+          }), { status: 409 });
+        }
+        return new Response(JSON.stringify({ started: true }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    }
+    if (u.includes("/takeover")) {
+      return new Response(JSON.stringify({ active: true, state: "reviewed", step: "render",
+        facts: onWifi ? wifiFacts : wiredFacts, intent: intentYaml, messages: [], needsPassword: false }), { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 404 });
+  }));
+  show();
+  const card = (await screen.findByRole("heading", { name: "Ready to set up your router" })).closest(".aw-card") as HTMLElement;
+  expect(within(card).queryByRole("checkbox")).not.toBeInTheDocument();
+  await userEvent.type(within(card).getByLabelText('Type "take over" to confirm'), "take over");
+  await userEvent.click(within(card).getByRole("button", { name: "Set up my router" }));
+  const tick = await within(card).findByRole("checkbox", { name: wifiTick });
+  expect(tick).not.toBeChecked();
+  expect(within(card).getByText(wifiWarning)).toHaveClass("warn");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Tick the box to say you'll reconnect the computer running Amberwall to the new Wi-Fi.");
+  expect(within(card).getByLabelText('Type "take over" to confirm')).toHaveValue("take over");
+  const go = within(card).getByRole("button", { name: "Set up my router" });
+  expect(go).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(tick);
+  expect(go).not.toHaveAttribute("aria-disabled");
+  await userEvent.click(go);
+  await waitFor(() => expect(posted).toHaveLength(2));
+  expect(posted).toEqual([
+    { phrase: "take over", wifiAcknowledged: false },
+    { phrase: "take over", wifiAcknowledged: true },
+  ]);
+});
+
 // A review nobody confirmed in half an hour has expired (launch-safety spec
 // T3): Confirm answers 409 review-expired. The confirm step says the server's
 // sentence where the phrase was, with the focus, and offers Check it again,
