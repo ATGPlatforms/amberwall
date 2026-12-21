@@ -249,17 +249,19 @@ func (j *Job) Confirm(ctx context.Context, user, phrase, password string, wifiAc
 // cable may have handed out a lease in a range the settings use since Start
 // read the router, and the reset would cut this router off from the computer
 // running Amberwall. A job whose sign-in already knew the upstream is not
-// dialled again: Review's check covered it, and an extra read is a dial that
-// can fail. A dial error, or a failed second look at the router, is returned
-// as it is, so the job stays reviewed and the household can press Set up my
-// router again (C7). A load error or a refusal comes through
-// reviewFailedAfterUpload, which takes the review's script off the router
-// over the session just opened, stands the job back down to configured, stops
-// the review's expiry and fails the step. When the check passes, the
-// refreshed facts reach the row with the reset step.
+// dialled again unless Review's look failed (G1): Review's check covered it,
+// and an extra read is a dial that can fail. When Review's look failed,
+// Confirm looks again as a job whose sign-in saw no upstream does. A dial
+// error, or a failed second look at the router, is returned as it is, so the
+// job stays reviewed and the household can press Set up my router again
+// (C7). A load error or a refusal comes through reviewFailedAfterUpload,
+// which takes the review's script off the router over the session just
+// opened, stands the job back down to configured, stops the review's expiry
+// and fails the step. When the check passes, the refreshed facts reach the
+// row with the reset step.
 func (j *Job) recheckUpstream(ctx context.Context, job *store.TakeoverJob) error {
 	pf, ok := preflightOf(job)
-	if !ok || pf.Host.UpstreamSubnet != "" {
+	if !ok || (pf.Host.UpstreamSubnet != "" && !pf.HostReadFailed) {
 		return nil
 	}
 	s, err := j.dialAdmin(ctx, job)

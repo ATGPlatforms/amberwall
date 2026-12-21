@@ -58,6 +58,13 @@ type Preflight struct {
 	// to this one look at the router: a new take-over starts without it, and
 	// there is no store migration.
 	UntestedAccepted bool `json:"untestedAccepted,omitempty"`
+	// HostReadFailed is true when the last look at the computer's side,
+	// Review's or Confirm's, failed in any read. Host then holds what an
+	// earlier look read, or what this look read without the port (B2), so
+	// Confirm looks again before the reset even when sign-in knew the
+	// upstream (G1). It is kept here, in the job's facts, like
+	// UntestedAccepted, so there is no store migration.
+	HostReadFailed bool `json:"hostReadFailed,omitempty"`
 	// Identity is the name the router answered to before Amberwall touched
 	// it. It is here for one reason: after "Put back what you had" it is what
 	// confirms the copy really took (spec §4). Empty when the router would

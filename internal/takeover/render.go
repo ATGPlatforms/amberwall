@@ -188,7 +188,8 @@ func (j *Job) Review(ctx context.Context, user, password string) (ReviewResult, 
 	// T7). The step below writes the row, the facts with it. Review carries
 	// on with what the preflight read when a read fails, or with what this
 	// look read, less the port, when only the port read fails (B2). Either
-	// way the failure is logged (C7).
+	// way the failure is logged (C7), and the facts say the look failed, so
+	// Confirm looks again (G1).
 	_ = rereadHost(ctx, s, &job)
 	// The second look can find what sign-in could not, such as a lease that
 	// arrived since in a range the networks use (P7, bench 2). It is checked

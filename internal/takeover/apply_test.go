@@ -1057,6 +1057,117 @@ func TestConfirmWithAKnownUpstreamReadsTheRouterNoFurther(t *testing.T) {
 	}
 }
 
+// TestAConfirmAfterAReviewThatCouldNotLookLooksAgain is G1: when Review's
+// look at Amberwall's computer failed in any read, the facts say so, and
+// Confirm looks again before the reset even when sign-in knew the upstream.
+// A review that kept what it had, or what it read without the port (B2),
+// then cannot confirm settings the fresh look refuses.
+func TestAConfirmAfterAReviewThatCouldNotLookLooksAgain(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name      string
+		failed    func(cmd string) bool
+		atStart   bool
+		addresses string
+		want      intent.Problem
+	}{
+		{
+			name:    "the port read failed at sign-in and at the review",
+			failed:  func(cmd string) bool { return cmd == bridgeHostCommand+routeros.Quote("AA:BB:CC:DD:EE:30") },
+			atStart: true,
+			want:    amberwallsPort("ether3"),
+		},
+		{
+			name:   "the address read failed at the review",
+			failed: func(cmd string) bool { return cmd == addressCommand },
+			addresses: "0 address=192.168.88.1/24 network=192.168.88.0 interface=bridge1 actual-interface=bridge1 vrf=main\r\n" +
+				"1 D address=192.168.88.57/24 network=192.168.88.0 interface=ether1 actual-interface=ether1 vrf=main\r\n\r\n",
+			want: intent.Problem{Path: "networks[main].subnet",
+				Rule:    "network-overlaps-upstream",
+				Message: "Your other router already uses 192.168.88.0/24, so this router's networks can't use it too. Choose a different range."},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shrinkReconnect(t, 100*time.Millisecond, 5*time.Millisecond)
+			var down, reset, failing atomic.Bool
+			var addresses atomic.Value
+			srv, _ := rereadConsole(t)
+			inner := srv.Exec
+			srv.Exec = func(cmd string) (string, int) {
+				if failing.Load() && tc.failed(cmd) {
+					return "", 1
+				}
+				if cmd == addressCommand {
+					if a := addresses.Load(); a != nil {
+						return a.(string), 0
+					}
+				}
+				if strings.Contains(cmd, "reset-configuration") {
+					reset.Store(true)
+					down.Store(true)
+					return "", 0
+				}
+				return inner(cmd)
+			}
+			j, _ := testJobWith(t, ax3Fake(), srv, func(c *Config) {
+				hostAt("192.168.88.30")(c)
+				dial := c.DialSSH
+				c.DialSSH = func(ctx context.Context, sc routeros.SSHConfig) (*routeros.SSH, error) {
+					if down.Load() {
+						return nil, errors.New("dial tcp: connect: no route to host")
+					}
+					return dial(ctx, sc)
+				}
+				c.RESTFingerprint = func(context.Context, string) (string, error) {
+					if down.Load() {
+						return "", errors.New("dial tcp: connect: no route to host")
+					}
+					return testRESTFingerprint, nil
+				}
+			})
+			if tc.atStart {
+				failing.Store(true)
+			}
+			started := startPlaced(t, j, StartRequest{Host: srv.Addr, User: "admin", Password: "pw"})
+			if tc.atStart {
+				if host := hostOf(t, started); host.Side != "lan" ||
+					host.UpstreamSubnet != "198.51.100.0/24" || host.Port != "" {
+					t.Fatalf("host at Start = %+v, want side lan, upstream 198.51.100.0/24 and no port", host)
+				}
+				if err := moveInternetTo(t, j, "ether3"); err != nil {
+					t.Fatalf("moveInternetTo(ether3) = %v, want it saved with no port known", err)
+				}
+			} else {
+				putEdited(t, j, started, mainOn("192.168.88.0/24", "192.168.88.1", "192.168.88.100", "192.168.88.254"))
+				failing.Store(true)
+			}
+			if _, err := j.Review(ctx, "ajay", ""); err != nil {
+				t.Fatal(err)
+			}
+			failing.Store(false)
+			if tc.addresses != "" {
+				addresses.Store(tc.addresses)
+			}
+			err := j.Confirm(ctx, "ajay", ConfirmPhrase, "", false)
+			if err == nil {
+				waitForState(t, j, StateFailed, 10*time.Second)
+				t.Fatal("Confirm = nil, want the settings refused")
+			}
+			refusedWith(t, "Confirm", err, tc.want)
+			st, err := j.Status(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.State != StateConfigured {
+				t.Errorf("state after Confirm = %s, want configured", st.State)
+			}
+			if reset.Load() {
+				t.Error("the reset went out")
+			}
+		})
+	}
+}
+
 // TestAConfirmThatCannotReachTheRouterChangesNothing is P7's dial: Confirm's
 // look at the internet side is a dial, and a router that cannot be reached
 // leaves the job reviewed with nothing sent to the router.
