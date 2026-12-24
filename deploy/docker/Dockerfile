@@ -2,7 +2,7 @@
 # The web bundle is platform-independent: build it on the host platform so a
 # multi-arch build never runs npm/vite under QEMU emulation (the arm64 leg of
 # the CI docker job took >10 min emulated versus ~1 min native).
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS webbuild
+FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS webbuild
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
